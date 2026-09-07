@@ -29,8 +29,9 @@ export function inventoryRoutes(dm) {
   });
 
   router.get('/customer-items', (req, res) => {
-    const items = dm.getInventoryItems(INVENTORY_STORAGE_CUSTOMER);
-    res.json({ items, label: dm.getStorageLabel(INVENTORY_STORAGE_CUSTOMER) });
+    const sid = dm._normalizeStorageId(req.query.storage_id || INVENTORY_STORAGE_CUSTOMER);
+    const items = dm.getInventoryItems(sid);
+    res.json({ items, storage_id: sid, label: dm.getStorageLabel(sid) });
   });
 
   router.get('/carton', (req, res) => {

@@ -44,32 +44,53 @@ export default function RequestFormScreen({ source, typeLabel }) {
   const [notesView, setNotesView] = useState(null);
   const [activeSection, setActiveSection] = useState("agent");
 
+  // Background loaders — failures here shouldn't interrupt whatever the
+  // person is doing (a stale "next id" or empty names list still lets the
+  // form render), so they log instead of showing a toast. The user-facing
+  // errors that matter are on the actions below that they directly triggered.
   async function loadId() {
-    const data = await api(`/requests/next-id?source=${source}`);
-    setReqId(data.req_id);
+    try {
+      const data = await api(`/requests/next-id?source=${source}`);
+      setReqId(data.req_id);
+    } catch (loadIdError) {
+      console.error(`Failed to load next request id for source "${source}":`, loadIdError);
+    }
   }
   async function loadNames() {
-    const data = await api(`/requests/names?source=${source}`);
-    setNames(sortArabicFirst(data.names));
+    try {
+      const data = await api(`/requests/names?source=${source}`);
+      setNames(sortArabicFirst(data.names));
+    } catch (loadNamesError) {
+      console.error(`Failed to load beneficiary names for source "${source}":`, loadNamesError);
+    }
   }
   async function loadContacts() {
-    const data = await api(`/contacts?source=${source}`);
-    setContacts(sortArabicFirst(data.contacts, (c) => c.name));
+    try {
+      const data = await api(`/contacts?source=${source}`);
+      setContacts(sortArabicFirst(data.contacts, (c) => c.name));
+    } catch (loadContactsError) {
+      console.error(`Failed to load contacts for source "${source}":`, loadContactsError);
+    }
   }
 
   useEffect(() => {
-    loadId().catch(() => {});
-    loadNames().catch(() => {});
-    loadContacts().catch(() => {});
+    loadId();
+    loadNames();
+    loadContacts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
 
   async function fetchHistory() {
     if (!name.trim()) return notify(t("requestForm.enterNameFirst"), "error");
-    const q = new URLSearchParams({ source, name: name.trim() });
-    const data = await api(`/requests/history?${q}`);
-    setHistory(data.history);
-    setShowHistory(true);
+    try {
+      const q = new URLSearchParams({ source, name: name.trim() });
+      const data = await api(`/requests/history?${q}`);
+      setHistory(data.history);
+      setShowHistory(true);
+    } catch (fetchHistoryError) {
+      console.error(`Failed to load history for "${name.trim()}":`, fetchHistoryError);
+      notify(fetchHistoryError.message || t("errors.unexpected"), "error");
+    }
   }
 
   function addItem() {
@@ -85,8 +106,13 @@ export default function RequestFormScreen({ source, typeLabel }) {
   }
 
   async function uploadNotesImage(files) {
-    const data = await uploadImages(files);
-    if (data.urls && data.urls.length) setNotesImage(data.urls[0]);
+    try {
+      const data = await uploadImages(files);
+      if (data.urls && data.urls.length) setNotesImage(data.urls[0]);
+    } catch (uploadNotesImageError) {
+      console.error("Failed to upload request notes image:", uploadNotesImageError);
+      notify(uploadNotesImageError.message || t("errors.unexpected"), "error");
+    }
   }
 
   async function saveRequest() {
@@ -101,49 +127,59 @@ export default function RequestFormScreen({ source, typeLabel }) {
     if (!cleanItems.length)
       return notify(t("requestForm.enterItem"), "error");
 
-    const data = await api("/requests", {
-      method: "POST",
-      body: {
-        source,
-        name: name.trim(),
-        phone,
-        region,
-        receiver,
-        beneficiary_type: btype,
-        notes,
-        notes_image: notesImage,
-        items: cleanItems,
-      },
-    });
-    notify(t("requestForm.savedSuccess", { id: data.req_id }));
-    setSaved(data.req);
-    setSelectedRequest?.({ req_id: data.req_id });
-    setName("");
-    setPhone("");
-    setRegion("");
-    setReceiver("");
-    setNotes("");
-    setNotesImage("");
-    setItems([{ device_type: "", count: "", description: "" }]);
-    loadId();
-    loadNames();
+    try {
+      const data = await api("/requests", {
+        method: "POST",
+        body: {
+          source,
+          name: name.trim(),
+          phone,
+          region,
+          receiver,
+          beneficiary_type: btype,
+          notes,
+          notes_image: notesImage,
+          items: cleanItems,
+        },
+      });
+      notify(t("requestForm.savedSuccess", { id: data.req_id }));
+      setSaved(data.req);
+      setSelectedRequest?.({ req_id: data.req_id });
+      setName("");
+      setPhone("");
+      setRegion("");
+      setReceiver("");
+      setNotes("");
+      setNotesImage("");
+      setItems([{ device_type: "", count: "", description: "" }]);
+      loadId();
+      loadNames();
+    } catch (saveRequestError) {
+      console.error(`Failed to save ${source} request:`, saveRequestError);
+      notify(saveRequestError.message || t("errors.unexpected"), "error");
+    }
   }
 
   async function saveContact() {
     if (!name.trim()) return notify(t("requestForm.enterNameFirst"), "error");
-    await api("/contacts", {
-      method: "POST",
-      body: {
-        source,
-        name: name.trim(),
-        phone,
-        region,
-        receiver,
-        beneficiary_type: btype,
-      },
-    });
-    notify(t("requestForm.contactSaved"));
-    loadContacts();
+    try {
+      await api("/contacts", {
+        method: "POST",
+        body: {
+          source,
+          name: name.trim(),
+          phone,
+          region,
+          receiver,
+          beneficiary_type: btype,
+        },
+      });
+      notify(t("requestForm.contactSaved"));
+      loadContacts();
+    } catch (saveContactError) {
+      console.error(`Failed to save contact "${name.trim()}":`, saveContactError);
+      notify(saveContactError.message || t("errors.unexpected"), "error");
+    }
   }
 
   async function deleteContact() {
@@ -154,14 +190,19 @@ export default function RequestFormScreen({ source, typeLabel }) {
       )
     )
       return;
-    await api(
-      `/contacts?source=${source}&name=${encodeURIComponent(name.trim())}`,
-      {
-        method: "DELETE",
-      },
-    );
-    notify(t("requestForm.deleted"));
-    loadNames();
+    try {
+      await api(
+        `/contacts?source=${source}&name=${encodeURIComponent(name.trim())}`,
+        {
+          method: "DELETE",
+        },
+      );
+      notify(t("requestForm.deleted"));
+      loadNames();
+    } catch (deleteContactError) {
+      console.error(`Failed to delete contact "${name.trim()}":`, deleteContactError);
+      notify(deleteContactError.message || t("errors.unexpected"), "error");
+    }
   }
 
   function fillFromContact(contact) {
@@ -323,7 +364,7 @@ export default function RequestFormScreen({ source, typeLabel }) {
           fetchHistory={fetchHistory}
           deleteContact={deleteContact}
           setShowContacts={() => {
-            loadContacts().catch(() => {});
+            loadContacts();
             setShowContacts(true);
           }}
           summary={summary}
@@ -643,7 +684,10 @@ export function RequestsListModal({ source, onClose, onOpen }) {
   useEffect(() => {
     api(`/requests?source=${source}`)
       .then((d) => setRows(Array.isArray(d) ? d : d.requests || []))
-      .catch(() => {});
+      .catch((loadRequestsListError) => {
+        console.error(`Failed to load requests list for source "${source}":`, loadRequestsListError);
+        setRows([]);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
 

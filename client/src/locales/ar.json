@@ -475,7 +475,10 @@
     "deletedFromCarton_two": "تم حذف {{count}} جهاز من الكرتونة {{carton}}",
     "deletedFromCarton_few": "تم حذف {{count}} جهاز من الكرتونة {{carton}}",
     "deletedFromCarton_many": "تم حذف {{count}} جهاز من الكرتونة {{carton}}",
-    "selectFromCustomerStorage": "حدد أجهزة من قائمة مخزن خدمة العملاء",
+    "selectFromCustomerStorage": "حدد أجهزة من قائمة المخزن",
+    "enterBarcode": "أدخل أو امسح الباركود",
+    "barcodeNotFound": "لا يوجد جهاز بالكود \"{{code}}\" في هذا المخزن",
+    "barcodeAlreadyAdded": "تمت إضافة هذا الجهاز بالفعل",
     "addedDevices_one": "تمت إضافة {{count}} جهاز",
     "addedDevices_other": "تمت إضافة {{count}} جهاز",
     "addedDevices_zero": "تمت إضافة {{count}} جهاز",
@@ -499,6 +502,9 @@
   },
   "devicesSection": {
     "savedRequests": "الطلبات المحفوظة"
+  },
+  "addedDevicesSection": {
+    "title": "الأجهزة المضافة"
   },
   "deviceTables": {
     "customerName": "اسم العميل",
@@ -561,7 +567,13 @@
     "exportExcel": "تصدير Excel"
   },
   "customerImport": {
-    "title": "الطريقة 2 — الاستيراد من مخزن خدمة العملاء (شرائح/ريسيفرات)",
+    "title": "الطريقة 2 — الاستيراد من {{storage}} (شرائح/ريسيفرات)",
+    "barcodeLabel": "الباركود",
+    "add": "إضافة",
+    "selectFromStorage": "اختيار من المخزن",
+    "modalTitle": "اختيار من {{storage}}",
+    "done": "تم",
+    "addedDevices": "الأجهزة المضافة",
     "searchLabel": "بحث (شريحة / ريسيفر / بطاقة)",
     "addSelectedCount": "إضافة المحدد ({{count}})",
     "customerName": "اسم العميل",

@@ -36,6 +36,7 @@ export default function DevicesSection({
   setCartonTable,
   cartonSel,
   setCartonSel,
+  isFetchingCarton,
 
   custQuery,
   setCustQuery,
@@ -67,6 +68,7 @@ export default function DevicesSection({
   setView,
 
   saveAndDeduct,
+  isSavingDevices,
   deleteSelected,
   deleteAll,
   exportDevices,
@@ -127,6 +129,7 @@ export default function DevicesSection({
             customerName={customerName}
             invoiceNumber={invoiceNumber}
             toggle={toggle}
+            isFetchingCarton={isFetchingCarton}
           />
         ) : null}
         {importPanel === "customer" ? (
@@ -183,6 +186,7 @@ export default function DevicesSection({
   return (
     <ActionsSection
       saveAndDeduct={saveAndDeduct}
+      isSavingDevices={isSavingDevices}
       deleteSelected={deleteSelected}
       deleteAll={deleteAll}
       exportDevices={exportDevices}

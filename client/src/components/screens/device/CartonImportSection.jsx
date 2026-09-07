@@ -19,6 +19,7 @@ export default function CartonImportSection({
   customerName,
   invoiceNumber,
   toggle,
+  isFetchingCarton = false,
 }) {
   const { t } = useTranslation();
   const rows = cartonTable.map((r) => ({
@@ -34,12 +35,13 @@ export default function CartonImportSection({
           <input
             value={cartonNo}
             onChange={(e) => setCartonNo(e.target.value)}
+            disabled={isFetchingCarton}
           />
         </div>
-        <button className="btn" onClick={fetchCarton}>
-          {t("cartonImport.fetchCarton")}
+        <button className="btn" onClick={fetchCarton} disabled={isFetchingCarton}>
+          {isFetchingCarton ? t("common.loading") : t("cartonImport.fetchCarton")}
         </button>
-        <button className="btn btn-danger" onClick={deleteCarton}>
+        <button className="btn btn-danger" onClick={deleteCarton} disabled={isFetchingCarton}>
           {t("cartonImport.deleteCarton")}
         </button>
       </div>

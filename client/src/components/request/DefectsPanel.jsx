@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n.jsx";
-import { api } from "../../api.js";
 import { Card, Table, fmtTime } from "../ui.jsx";
-import { sortArabicFirst } from "../../utils.js";
 import ImagesModal from "./ImagesModal.jsx";
+import { useSearchableRecordList } from "../../hooks/useSearchableRecordList.js";
 
 // Browse-only version of "العيب المصنعي": unified search for name or ID, same pattern as
 // الطلبات المحفوظة (RequestPanel), just backed by defect records instead of requests.
@@ -12,49 +11,21 @@ import ImagesModal from "./ImagesModal.jsx";
 // the الأجهزة tab.
 export default function DefectsPanel({ title = i18n.t("defectsPanel.title") }) {
   const { t } = useTranslation();
-  const [defects, setDefects] = useState([]);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedDefect, setSelectedDefect] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [view, setView] = useState(null);
+  const [notesImagePreviewUrls, setNotesImagePreviewUrls] = useState(null);
 
-  async function load() {
-    setLoading(true);
-    try {
-      const d = await api("/defects/requests");
-      setDefects(d.requests || []);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const {
+    isLoadingRecords,
+    reloadRecords,
+    searchQuery,
+    setSearchQuery,
+    distinctRecordNames,
+    filteredRecords,
+    selectedRecordId,
+    setSelectedRecordId,
+    selectedRecord: selectedDefectRecord,
+  } = useSearchableRecordList({ listEndpoint: "/defects/requests" });
 
-  useEffect(() => {
-    load().catch(() => {});
-  }, []);
-
-  const names = useMemo(() => {
-    const set = new Set();
-    for (const r of defects) if (r.name) set.add(r.name);
-    return sortArabicFirst([...set]);
-  }, [defects]);
-
-  const filteredDefects = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-
-    // Clear selection when search changes
-    if (query) {
-      setSelectedDefect(null);
-    }
-
-    if (!query) return defects;
-
-    return defects.filter((r) =>
-      (r.name && r.name.toLowerCase().includes(query)) ||
-      r.req_id.toLowerCase().includes(query)
-    );
-  }, [defects, searchTerm]);
-
-  const deviceCols = [
+  const deviceColumns = [
     { title: "ID", key: "ID" },
     { title: t("defectsPanel.receiver"), key: "DecoderSerialNo" },
     { title: t("defectsPanel.chip"), key: "ChipSerialNo" },
@@ -70,82 +41,73 @@ export default function DefectsPanel({ title = i18n.t("defectsPanel.title") }) {
           <input
             id="defects-panel-search-input"
             list="defects-panel-names"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
             placeholder={t("common.typeToSearch")}
           />
           <datalist id="defects-panel-names">
-            {names.map((n) => (
-              <option key={n} value={n} />
+            {distinctRecordNames.map((candidateName) => (
+              <option key={candidateName} value={candidateName} />
             ))}
           </datalist>
         </div>
         <div className="field" style={{ flex: 2 }}>
           <label>{t("defectsPanel.selectDefect")}</label>
-          <select
-            value={selectedDefect ? selectedDefect.req_id : ""}
-            onChange={(e) => {
-              const selected = filteredDefects.find(r => r.req_id === e.target.value);
-              setSelectedDefect(selected || null);
-            }}
-          >
+          <select value={selectedRecordId} onChange={(event) => setSelectedRecordId(event.target.value)}>
             <option value="">{t("common.select")}</option>
-            {filteredDefects.map((r) => (
-              <option key={r.req_id} value={r.req_id}>
-                {r.req_id} - {r.name} (
+            {filteredRecords.map((defectRecord) => (
+              <option key={defectRecord.req_id} value={defectRecord.req_id}>
+                {defectRecord.req_id} - {defectRecord.name} (
                 {t("defectsPanel.deviceCount", {
-                  count: (r.device_ids || []).length,
+                  count: (defectRecord.device_ids || []).length,
                 })}
                 )
               </option>
             ))}
           </select>
         </div>
-        <button className="btn" onClick={() => load()}>
+        <button className="btn" onClick={reloadRecords}>
           {t("common.update")}
         </button>
       </div>
 
-      {loading ? (
+      {isLoadingRecords ? (
         <div className="empty-hint">{t("common.loading")}</div>
-      ) : selectedDefect ? (
+      ) : selectedDefectRecord ? (
         <>
-          <div
-            className="details-grid"
-            style={{ marginTop: 12, marginBottom: 12 }}
-          >
+          <div className="details-grid" style={{ marginTop: 12, marginBottom: 12 }}>
             <div className="kv">
-              <b>{t("defectsPanel.defectNumber")}:</b> {selectedDefect.req_id}
+              <b>{t("defectsPanel.defectNumber")}</b> {selectedDefectRecord.req_id}
             </div>
             <div className="kv">
-              <b>{t("defectsPanel.name")}:</b> {selectedDefect.name}
+              <b>{t("defectsPanel.name")}</b> {selectedDefectRecord.name}
             </div>
             <div className="kv">
-              <b>{t("defectsPanel.date")}:</b> {fmtTime(selectedDefect.created_at)}
+              <b>{t("defectsPanel.date")}</b> {fmtTime(selectedDefectRecord.created_at)}
             </div>
             <div className="kv">
-              <b>{t("defectsPanel.fromRequest")}:</b>{" "}
-              {(selectedDefect.source_requests || []).join("، ") || "—"}
+              <b>{t("defectsPanel.fromRequest")}</b>{" "}
+              {(selectedDefectRecord.source_requests || []).join("، ") || "—"}
             </div>
             <div className="kv">
-              <b>{t("defectsPanel.notes")}:</b>{" "}
-              {selectedDefect.notes || t("defectsPanel.noNotes")}
+              <b>{t("defectsPanel.notes")}</b>{" "}
+              {selectedDefectRecord.notes || t("defectsPanel.noNotes")}
             </div>
           </div>
-          {selectedDefect.notes_image ? (
+          {selectedDefectRecord.notes_image ? (
             <div className="img-thumbs" style={{ marginBottom: 12 }}>
               <img
                 className="img-thumb"
-                src={selectedDefect.notes_image}
-                onClick={() => setView([selectedDefect.notes_image])}
+                src={selectedDefectRecord.notes_image}
+                onClick={() => setNotesImagePreviewUrls([selectedDefectRecord.notes_image])}
                 alt=""
               />
             </div>
           ) : null}
           <Table
-            columns={deviceCols}
-            rows={selectedDefect.devices_data || []}
-            rowKey={(r) => r.ID}
+            columns={deviceColumns}
+            rows={selectedDefectRecord.devices_data || []}
+            rowKey={(row) => row.ID}
             emptyText={t("defectsPanel.noDevices")}
           />
         </>
@@ -155,11 +117,11 @@ export default function DefectsPanel({ title = i18n.t("defectsPanel.title") }) {
         </div>
       )}
 
-      {view ? (
+      {notesImagePreviewUrls ? (
         <ImagesModal
           title={t("defectsPanel.notesImage")}
-          urls={view}
-          onClose={() => setView(null)}
+          urls={notesImagePreviewUrls}
+          onClose={() => setNotesImagePreviewUrls(null)}
         />
       ) : null}
     </Card>

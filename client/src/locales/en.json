@@ -375,7 +375,10 @@
     "cartonNotInTable": "No carton \"{{carton}}\" in the table",
     "deletedFromCarton_one": "Deleted {{count}} device from carton {{carton}}",
     "deletedFromCarton_other": "Deleted {{count}} devices from carton {{carton}}",
-    "selectFromCustomerStorage": "Select devices from the customer service storage list",
+    "selectFromCustomerStorage": "Select devices from the storage list",
+    "enterBarcode": "Enter or scan a barcode",
+    "barcodeNotFound": "No device found for \"{{code}}\" in this storage",
+    "barcodeAlreadyAdded": "This device was already added",
     "addedDevices_one": "Added {{count}} device",
     "addedDevices_other": "Added {{count}} devices",
     "deletedSelected": "Selected items deleted",
@@ -395,6 +398,9 @@
   },
   "devicesSection": {
     "savedRequests": "Saved requests"
+  },
+  "addedDevicesSection": {
+    "title": "Added devices"
   },
   "deviceTables": {
     "customerName": "Customer name",
@@ -457,7 +463,13 @@
     "exportExcel": "Export Excel"
   },
   "customerImport": {
-    "title": "Method 2 — Import from customer service storage (chips/receivers)",
+    "title": "Method 2 — Import from {{storage}} (chips/receivers)",
+    "barcodeLabel": "Barcode",
+    "add": "Add",
+    "selectFromStorage": "Select from storage",
+    "modalTitle": "Select from {{storage}}",
+    "done": "Done",
+    "addedDevices": "Added devices",
     "searchLabel": "Search (chip / receiver / card)",
     "addSelectedCount": "Add selected ({{count}})",
     "customerName": "Customer name",

@@ -6,6 +6,7 @@ const STORAGES = [
   { id: "storage_1", label: "storage.storage_1" },
   { id: "storage_2", label: "storage.storage_2" },
   { id: "storage_return", label: "storage.storage_return" },
+  { id: "storage_customer", label: "storage.storage_customer" },
 ];
 
 export default function SummarySection({
@@ -31,20 +32,6 @@ export default function SummarySection({
             onChange={(e) => setReqId(e.target.value)}
             placeholder={t("summarySection.requestNumberPlaceholder")}
           />
-        </div>
-        <div className="radio-row">
-          {STORAGES.map((s) => (
-            <label key={s.id}>
-              <input
-                type="radio"
-                name="storage"
-                checked={storageId === s.id}
-                onChange={() => setStorageId(s.id)}
-              />
-              {t(s.label)}
-            </label>
-          ))}
-          {countsFor[storageId] != null && <b>({countsFor[storageId]})</b>}
         </div>
       </div>
       {request && (
@@ -74,6 +61,20 @@ export default function SummarySection({
       )}
       <div className="field">
         <label>{t("summarySection.importHeader")}</label>
+      </div>
+      <div className="radio-row" style={{ marginTop: 10 }}>
+        {STORAGES.map((s) => (
+          <label key={s.id}>
+            <input
+              type="radio"
+              name="storage"
+              checked={storageId === s.id}
+              onChange={() => setStorageId(s.id)}
+            />
+            {t(s.label)}
+          </label>
+        ))}
+        {countsFor[storageId] != null && <b>({countsFor[storageId]})</b>}
       </div>
       <div className="form-row" style={{ marginTop: 14 }}>
         <button
