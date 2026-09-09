@@ -1,4 +1,4 @@
-﻿import { useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 export const DEV_COLS = [
   { key: "customer_name", title: "deviceTables.customerName" },
@@ -26,23 +26,23 @@ export function DeviceBrowseTable({ rows, sel, toggleSel, onExport, columns = DE
           <thead>
             <tr>
               <th></th>
-              {columns.map((c) => (
-                <th key={c.key}>{t(c.title)}</th>
+              {columns.map((column) => (
+                <th key={column.key}>{t(column.title)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.ID} className={sel.has(r.ID) ? "selected" : ""}>
+            {rows.map((deviceRow) => (
+              <tr key={deviceRow.ID} className={sel.has(deviceRow.ID) ? "selected" : ""}>
                 <td>
                   <input
                     type="checkbox"
-                    checked={sel.has(r.ID)}
-                    onChange={() => toggleSel(r.ID)}
+                    checked={sel.has(deviceRow.ID)}
+                    onChange={() => toggleSel(deviceRow.ID)}
                   />
                 </td>
-                {columns.map((c) => (
-                  <td key={c.key}>{r[c.key] || ""}</td>
+                {columns.map((column) => (
+                  <td key={column.key}>{deviceRow[column.key] || ""}</td>
                 ))}
               </tr>
             ))}
@@ -63,6 +63,21 @@ export function DeviceBrowseTable({ rows, sel, toggleSel, onExport, columns = DE
   );
 }
 
+// Extracted so DeviceEditTable's render body doesn't have to carry the
+// select-all toggling logic inline — it only needs the result.
+function toggleAllDeviceRows(rows, sel, toggleSel) {
+  const allRowsSelected = rows.length > 0 && rows.every((deviceRow) => sel.has(deviceRow.ID));
+  if (allRowsSelected) {
+    rows.forEach((deviceRow) => {
+      if (sel.has(deviceRow.ID)) toggleSel(deviceRow.ID);
+    });
+  } else {
+    rows.forEach((deviceRow) => {
+      if (!sel.has(deviceRow.ID)) toggleSel(deviceRow.ID);
+    });
+  }
+}
+
 export function DeviceEditTable({
   rows,
   sel,
@@ -72,18 +87,8 @@ export function DeviceEditTable({
   onExport,
 }) {
   const { t } = useTranslation();
-  const allSelected = rows.length > 0 && rows.every((r) => sel.has(r.ID));
-  function toggleAll() {
-    if (allSelected) {
-      rows.forEach((r) => {
-        if (sel.has(r.ID)) toggleSel(r.ID);
-      });
-    } else {
-      rows.forEach((r) => {
-        if (!sel.has(r.ID)) toggleSel(r.ID);
-      });
-    }
-  }
+  const allRowsSelected = rows.length > 0 && rows.every((deviceRow) => sel.has(deviceRow.ID));
+
   return (
     <div>
       <div className="table-wrap" style={{ marginTop: 10 }}>
@@ -94,29 +99,29 @@ export function DeviceEditTable({
                 {rows.length ? (
                   <input
                     type="checkbox"
-                    checked={allSelected}
-                    onChange={toggleAll}
+                    checked={allRowsSelected}
+                    onChange={() => toggleAllDeviceRows(rows, sel, toggleSel)}
                     title={t("deviceTables.selectAll")}
                   />
                 ) : null}
               </th>
-              {columns.map((c) => (
-                <th key={c.key}>{t(c.title)}</th>
+              {columns.map((column) => (
+                <th key={column.key}>{t(column.title)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.ID} className={sel.has(r.ID) ? "selected" : ""}>
+            {rows.map((deviceRow) => (
+              <tr key={deviceRow.ID} className={sel.has(deviceRow.ID) ? "selected" : ""}>
                 <td>
                   <input
                     type="checkbox"
-                    checked={sel.has(r.ID)}
-                    onChange={() => toggleSel(r.ID)}
+                    checked={sel.has(deviceRow.ID)}
+                    onChange={() => toggleSel(deviceRow.ID)}
                   />
                 </td>
-                {columns.map((c) => (
-                  <td key={c.key}>{r[c.key] || ""}</td>
+                {columns.map((column) => (
+                  <td key={column.key}>{deviceRow[column.key] || ""}</td>
                 ))}
               </tr>
             ))}

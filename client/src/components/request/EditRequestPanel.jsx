@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n.jsx";
 import { api } from "../../api.js";
-import { Card } from "../ui.jsx";
+import { Card, useNotify } from "../ui.jsx";
 import { sortArabicFirst } from "../../utils.js";
 import { labelId } from "./RequestPanel.jsx";
 
-function labelName(label) {
-  const text = String(label);
-  const parts = text.split(" - ");
-  if (parts.length < 2) return "";
-  const namePart = parts.slice(1).join(" - ");
+function labelName(rawLabel) {
+  const labelText = String(rawLabel);
+  const labelParts = labelText.split(" - ");
+  if (labelParts.length < 2) return "";
+  const namePart = labelParts.slice(1).join(" - ");
   return namePart.replace(/\s*\([^)]*\)\s*$/, "").trim();
 }
 
@@ -25,44 +25,57 @@ export default function EditRequestPanel({
   onSelect,
 }) {
   const { t } = useTranslation();
-  const [labels, setLabels] = useState([]);
-  const [selectedName, setSelectedName] = useState("");
-  const [selected, setSelected] = useState("");
+  const notify = useNotify();
+  const [editableRequestLabels, setEditableRequestLabels] = useState([]);
+  const [selectedBeneficiaryName, setSelectedBeneficiaryName] = useState("");
+  const [selectedLabel, setSelectedLabel] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function loadLabels() {
-    const q = new URLSearchParams({ source, stage, completed: "1" });
-    const data = await api(`/requests/labels?${q}`);
-    setLabels(data.labels || []);
-    setSelected("");
+  async function loadEditableRequestLabels() {
+    try {
+      const labelsQueryParams = new URLSearchParams({ source, stage, completed: "1" });
+      const requestLabelsResponse = await api(`/requests/labels?${labelsQueryParams}`);
+      setEditableRequestLabels(requestLabelsResponse.labels || []);
+      setSelectedLabel("");
+    } catch (loadLabelsError) {
+      console.error("Failed to load editable request labels:", loadLabelsError);
+      notify(loadLabelsError.message || t("errors.unexpected"), "error");
+    }
   }
 
   useEffect(() => {
-    loadLabels().catch(() => {});
+    loadEditableRequestLabels();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, stage]);
 
-  const names = useMemo(() => {
-    const set = new Set();
-    for (const label of labels) {
-      const name = labelName(label);
-      if (name) set.add(name);
+  const beneficiaryNames = useMemo(() => {
+    const uniqueNames = new Set();
+    for (const label of editableRequestLabels) {
+      const beneficiaryName = labelName(label);
+      if (beneficiaryName) uniqueNames.add(beneficiaryName);
     }
-    return sortArabicFirst([...set]);
-  }, [labels]);
+    return sortArabicFirst([...uniqueNames]);
+  }, [editableRequestLabels]);
 
-  const filteredLabels = useMemo(() => {
-    if (!selectedName) return labels;
-    return labels.filter((label) => labelName(label) === selectedName);
-  }, [labels, selectedName]);
+  const filteredRequestLabels = useMemo(() => {
+    if (!selectedBeneficiaryName) return editableRequestLabels;
+    return editableRequestLabels.filter(
+      (label) => labelName(label) === selectedBeneficiaryName,
+    );
+  }, [editableRequestLabels, selectedBeneficiaryName]);
 
-  async function select(label) {
-    const id = labelId(label);
-    setSelected(label);
+  async function selectRequestForEditing(label) {
+    const requestId = labelId(label);
+    setSelectedLabel(label);
     setLoading(true);
     try {
-      const data = await api(`/requests/${encodeURIComponent(id)}`);
-      if (onSelect) onSelect(data);
+      const requestDetailsResponse = await api(
+        `/requests/${encodeURIComponent(requestId)}`,
+      );
+      if (onSelect) onSelect(requestDetailsResponse);
+    } catch (selectRequestError) {
+      console.error("Failed to load request for editing:", selectRequestError);
+      notify(selectRequestError.message || t("errors.unexpected"), "error");
     } finally {
       setLoading(false);
     }
@@ -74,16 +87,16 @@ export default function EditRequestPanel({
         <div className="field" style={{ flex: 1 }}>
           <label>{t("common.selectName")}</label>
           <select
-            value={selectedName}
+            value={selectedBeneficiaryName}
             onChange={(e) => {
-              setSelectedName(e.target.value);
-              setSelected("");
+              setSelectedBeneficiaryName(e.target.value);
+              setSelectedLabel("");
             }}
           >
             <option value="">{t("editRequestPanel.allNames")}</option>
-            {names.map((n) => (
-              <option key={n} value={n}>
-                {n}
+            {beneficiaryNames.map((beneficiaryName) => (
+              <option key={beneficiaryName} value={beneficiaryName}>
+                {beneficiaryName}
               </option>
             ))}
           </select>
@@ -91,23 +104,23 @@ export default function EditRequestPanel({
         <div className="field" style={{ flex: 2 }}>
           <label>{t("editRequestPanel.selectRequestToEdit")}</label>
           <select
-            value={selected}
-            onChange={(e) => e.target.value && select(e.target.value)}
+            value={selectedLabel}
+            onChange={(e) => e.target.value && selectRequestForEditing(e.target.value)}
           >
             <option value="">{t("common.select")}</option>
-            {filteredLabels.map((l) => (
-              <option key={l} value={l}>
-                {l}
+            {filteredRequestLabels.map((label) => (
+              <option key={label} value={label}>
+                {label}
               </option>
             ))}
           </select>
         </div>
-        <button className="btn" onClick={() => loadLabels()}>
+        <button className="btn" onClick={() => loadEditableRequestLabels()}>
           {t("common.update")}
         </button>
       </div>
       {loading ? <div className="empty-hint">{t("common.loading")}</div> : null}
-      {!loading && !labels.length ? (
+      {!loading && !editableRequestLabels.length ? (
         <div className="empty-hint">
           {t("editRequestPanel.noCompletedRequests")}
         </div>

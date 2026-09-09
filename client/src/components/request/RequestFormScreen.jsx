@@ -44,32 +44,33 @@ export default function RequestFormScreen({ source, typeLabel }) {
   const [notesView, setNotesView] = useState(null);
   const [activeSection, setActiveSection] = useState("agent");
 
-  // Background loaders — failures here shouldn't interrupt whatever the
-  // person is doing (a stale "next id" or empty names list still lets the
-  // form render), so they log instead of showing a toast. The user-facing
-  // errors that matter are on the actions below that they directly triggered.
   async function loadId() {
     try {
-      const data = await api(`/requests/next-id?source=${source}`);
-      setReqId(data.req_id);
+      const nextIdResponse = await api(`/requests/next-id?source=${source}`);
+      setReqId(nextIdResponse.req_id);
     } catch (loadIdError) {
-      console.error(`Failed to load next request id for source "${source}":`, loadIdError);
+      console.error("Failed to load next request id:", loadIdError);
+      notify(loadIdError.message || t("errors.unexpected"), "error");
     }
   }
+
   async function loadNames() {
     try {
-      const data = await api(`/requests/names?source=${source}`);
-      setNames(sortArabicFirst(data.names));
+      const namesResponse = await api(`/requests/names?source=${source}`);
+      setNames(sortArabicFirst(namesResponse.names));
     } catch (loadNamesError) {
-      console.error(`Failed to load beneficiary names for source "${source}":`, loadNamesError);
+      console.error("Failed to load beneficiary names:", loadNamesError);
+      notify(loadNamesError.message || t("errors.unexpected"), "error");
     }
   }
+
   async function loadContacts() {
     try {
-      const data = await api(`/contacts?source=${source}`);
-      setContacts(sortArabicFirst(data.contacts, (c) => c.name));
+      const contactsResponse = await api(`/contacts?source=${source}`);
+      setContacts(sortArabicFirst(contactsResponse.contacts, (contact) => contact.name));
     } catch (loadContactsError) {
-      console.error(`Failed to load contacts for source "${source}":`, loadContactsError);
+      console.error("Failed to load contacts:", loadContactsError);
+      notify(loadContactsError.message || t("errors.unexpected"), "error");
     }
   }
 
@@ -83,34 +84,41 @@ export default function RequestFormScreen({ source, typeLabel }) {
   async function fetchHistory() {
     if (!name.trim()) return notify(t("requestForm.enterNameFirst"), "error");
     try {
-      const q = new URLSearchParams({ source, name: name.trim() });
-      const data = await api(`/requests/history?${q}`);
-      setHistory(data.history);
+      const historyQueryParams = new URLSearchParams({ source, name: name.trim() });
+      const historyResponse = await api(`/requests/history?${historyQueryParams}`);
+      setHistory(historyResponse.history);
       setShowHistory(true);
     } catch (fetchHistoryError) {
-      console.error(`Failed to load history for "${name.trim()}":`, fetchHistoryError);
+      console.error("Failed to fetch beneficiary history:", fetchHistoryError);
       notify(fetchHistoryError.message || t("errors.unexpected"), "error");
     }
   }
 
   function addItem() {
-    setItems((it) => [...it, { device_type: "", count: "", description: "" }]);
+    setItems((previousItems) => [
+      ...previousItems,
+      { device_type: "", count: "", description: "" },
+    ]);
   }
-  function setItem(i, key, val) {
-    setItems((it) =>
-      it.map((x, idx) => (idx === i ? { ...x, [key]: val } : x)),
+  function setItem(itemIndex, fieldKey, fieldValue) {
+    setItems((previousItems) =>
+      previousItems.map((item, index) =>
+        index === itemIndex ? { ...item, [fieldKey]: fieldValue } : item,
+      ),
     );
   }
-  function delItem(i) {
-    setItems((it) => it.filter((_, idx) => idx !== i));
+  function delItem(itemIndex) {
+    setItems((previousItems) => previousItems.filter((_, index) => index !== itemIndex));
   }
 
   async function uploadNotesImage(files) {
     try {
-      const data = await uploadImages(files);
-      if (data.urls && data.urls.length) setNotesImage(data.urls[0]);
+      const uploadResponse = await uploadImages(files);
+      if (uploadResponse.urls && uploadResponse.urls.length) {
+        setNotesImage(uploadResponse.urls[0]);
+      }
     } catch (uploadNotesImageError) {
-      console.error("Failed to upload request notes image:", uploadNotesImageError);
+      console.error("Failed to upload notes image:", uploadNotesImageError);
       notify(uploadNotesImageError.message || t("errors.unexpected"), "error");
     }
   }
@@ -118,17 +126,17 @@ export default function RequestFormScreen({ source, typeLabel }) {
   async function saveRequest() {
     if (!name.trim()) return notify(t("requestForm.enterName"), "error");
     const cleanItems = items
-      .map((it) => ({
-        device_type: it.device_type,
-        count: it.count === "" ? "" : Number(it.count),
-        description: it.description,
+      .map((item) => ({
+        device_type: item.device_type,
+        count: item.count === "" ? "" : Number(item.count),
+        description: item.description,
       }))
-      .filter((it) => it.device_type && it.count !== "");
+      .filter((item) => item.device_type && item.count !== "");
     if (!cleanItems.length)
       return notify(t("requestForm.enterItem"), "error");
 
     try {
-      const data = await api("/requests", {
+      const saveRequestResponse = await api("/requests", {
         method: "POST",
         body: {
           source,
@@ -142,9 +150,9 @@ export default function RequestFormScreen({ source, typeLabel }) {
           items: cleanItems,
         },
       });
-      notify(t("requestForm.savedSuccess", { id: data.req_id }));
-      setSaved(data.req);
-      setSelectedRequest?.({ req_id: data.req_id });
+      notify(t("requestForm.savedSuccess", { id: saveRequestResponse.req_id }));
+      setSaved(saveRequestResponse.req);
+      setSelectedRequest?.({ req_id: saveRequestResponse.req_id });
       setName("");
       setPhone("");
       setRegion("");
@@ -155,7 +163,7 @@ export default function RequestFormScreen({ source, typeLabel }) {
       loadId();
       loadNames();
     } catch (saveRequestError) {
-      console.error(`Failed to save ${source} request:`, saveRequestError);
+      console.error("Failed to save request:", saveRequestError);
       notify(saveRequestError.message || t("errors.unexpected"), "error");
     }
   }
@@ -177,30 +185,23 @@ export default function RequestFormScreen({ source, typeLabel }) {
       notify(t("requestForm.contactSaved"));
       loadContacts();
     } catch (saveContactError) {
-      console.error(`Failed to save contact "${name.trim()}":`, saveContactError);
+      console.error("Failed to save contact:", saveContactError);
       notify(saveContactError.message || t("errors.unexpected"), "error");
     }
   }
 
   async function deleteContact() {
     if (!name.trim()) return notify(t("requestForm.enterNameFirst"), "error");
-    if (
-      !window.confirm(
-        t("requestForm.deleteConfirm", { name: name.trim() }),
-      )
-    )
-      return;
+    if (!window.confirm(t("requestForm.deleteConfirm", { name: name.trim() }))) return;
     try {
       await api(
         `/contacts?source=${source}&name=${encodeURIComponent(name.trim())}`,
-        {
-          method: "DELETE",
-        },
+        { method: "DELETE" },
       );
       notify(t("requestForm.deleted"));
       loadNames();
     } catch (deleteContactError) {
-      console.error(`Failed to delete contact "${name.trim()}":`, deleteContactError);
+      console.error("Failed to delete contact:", deleteContactError);
       notify(deleteContactError.message || t("errors.unexpected"), "error");
     }
   }
@@ -219,69 +220,72 @@ export default function RequestFormScreen({ source, typeLabel }) {
     notify(t("requestForm.selected", { name: contact.name }));
   }
 
-  function handleNameChange(value) {
-    setName(value);
-    const match = contacts.find(
-      (c) => c.name.trim().toLowerCase() === value.trim().toLowerCase(),
+  function handleNameChange(nameValue) {
+    setName(nameValue);
+    const matchedContact = contacts.find(
+      (contact) => contact.name.trim().toLowerCase() === nameValue.trim().toLowerCase(),
     );
-    if (match) fillFromContact(match);
+    if (matchedContact) fillFromContact(matchedContact);
   }
 
-  function handleSavedSelect(d) {
-    const req = d.req || d;
-    setSaved(req);
-    setSelectedRequest?.({ req_id: req.req_id || req.request_id });
+  function handleSavedSelect(savedRequestSelection) {
+    const savedRequestRecord = savedRequestSelection.req || savedRequestSelection;
+    setSaved(savedRequestRecord);
+    setSelectedRequest?.({
+      req_id: savedRequestRecord.req_id || savedRequestRecord.request_id,
+    });
   }
 
   const summary = useMemo(() => {
     if (!history) return null;
-    const list = history.requests || [];
+    const historyRequestsList = history.requests || [];
     return {
-      total: list.length,
-      invoice: list.filter((r) => r.invoice_complete).length,
-      shipment: list.filter((r) => r.shipment_complete).length,
-      dispatched: list.filter((r) => r.devices_dispatch_complete).length,
-      activation: list.filter((r) => r.activation_complete).length,
-      last: list[0],
+      total: historyRequestsList.length,
+      invoice: historyRequestsList.filter((request) => request.invoice_complete).length,
+      shipment: historyRequestsList.filter((request) => request.shipment_complete).length,
+      dispatched: historyRequestsList.filter((request) => request.devices_dispatch_complete)
+        .length,
+      activation: historyRequestsList.filter((request) => request.activation_complete).length,
+      last: historyRequestsList[0],
     };
   }, [history]);
 
   const itemsColumns = [
     {
       title: t("requestForm.deviceType"),
-      render: (r, i) => (
+      render: (row, index) => (
         <input
-          value={r.device_type}
-          onChange={(e) => setItem(i, "device_type", e.target.value)}
+          value={row.device_type}
+          onChange={(e) => setItem(index, "device_type", e.target.value)}
           placeholder={t("requestForm.exampleScreen")}
         />
       ),
     },
     {
       title: t("requestForm.quantity"),
-      render: (r, i) => (
+      render: (row, index) => (
         <input
           style={{ width: 80 }}
           type="number"
-          value={r.count}
-          onChange={(e) => setItem(i, "count", e.target.value)}
+          value={row.count}
+          onChange={(e) => setItem(index, "count", e.target.value)}
         />
       ),
     },
     {
       title: t("requestForm.description"),
-      render: (r, i) => (
+      render: (row, index) => (
         <input
-          value={r.description}
-          onChange={(e) => setItem(i, "description", e.target.value)}
+          value={row.description}
+          onChange={(e) => setItem(index, "description", e.target.value)}
           placeholder={t("common.optional")}
         />
       ),
     },
     {
       title: "",
-      render: (_r, i) => (
-        <button className="btn btn-danger btn-sm" onClick={() => delItem(i)}>
+      render: (_row, index) => (
+        <button className="btn btn-danger btn-sm" onClick={() => delItem(index)}>
           {t("common.delete")}
         </button>
       ),
@@ -423,10 +427,10 @@ export default function RequestFormScreen({ source, typeLabel }) {
               { title: t("requestForm.type"), key: "type" },
               {
                 title: "",
-                render: (r) => (
+                render: (contact) => (
                   <button
                     className="btn btn-sm btn-primary"
-                    onClick={() => pickFromContacts(r)}
+                    onClick={() => pickFromContacts(contact)}
                   >
                     {t("requestForm.choose")}
                   </button>
@@ -458,9 +462,9 @@ export default function RequestFormScreen({ source, typeLabel }) {
         <RequestsListModal
           source={source}
           onClose={() => setShowRequests(false)}
-          onOpen={(req) => {
+          onOpen={(requestRecord) => {
             setShowRequests(false);
-            setSaved(req);
+            setSaved(requestRecord);
           }}
         />
       ) : null}
@@ -526,8 +530,8 @@ function RequestInfoSection({
               placeholder={t("requestForm.namePlaceholder")}
             />
             <datalist id="names-list">
-              {names.map((n, i) => (
-                <option key={i} value={n} />
+              {names.map((nameOption, index) => (
+                <option key={index} value={nameOption} />
               ))}
             </datalist>
             <button
@@ -633,7 +637,7 @@ function RequestItemsSection({ items, itemsColumns, addItem, saveRequest }) {
       <Table
         columns={itemsColumns}
         rows={items}
-        rowKey={(r, i) => i}
+        rowKey={(_row, index) => index}
         emptyText={t("requestForm.addItemEmpty")}
       />
       <div className="form-row" style={{ marginTop: 8 }}>
@@ -650,29 +654,29 @@ function RequestItemsSection({ items, itemsColumns, addItem, saveRequest }) {
 
 export function RequestHistoryList({ history }) {
   const { t } = useTranslation();
-  const list = history.requests || [];
+  const historyRequestsList = history.requests || [];
   const cols = [
     { title: t("requestForm.number"), key: "req_id" },
-    { title: t("requestForm.date"), render: (r) => fmtTime(r.created_at) },
+    { title: t("requestForm.date"), render: (request) => fmtTime(request.created_at) },
     {
       title: t("requestForm.status"),
-      render: (r) => {
-        const s = r.invoice_complete
+      render: (request) => {
+        const statusLabel = request.invoice_complete
           ? t("requestForm.done")
           : t("requestForm.inProgress");
-        return <span className="status-chip status-invoice">{s}</span>;
+        return <span className="status-chip status-invoice">{statusLabel}</span>;
       },
     },
     {
       title: t("requestForm.quantity"),
-      render: (r) =>
-        (r.items || []).reduce((s, it) => s + (Number(it.count) || 0), 0),
+      render: (request) =>
+        (request.items || []).reduce((total, item) => total + (Number(item.count) || 0), 0),
     },
   ];
   return (
     <Table
       columns={cols}
-      rows={list}
+      rows={historyRequestsList}
       emptyText={t("requestForm.noHistory")}
     />
   );
@@ -680,35 +684,42 @@ export function RequestHistoryList({ history }) {
 
 export function RequestsListModal({ source, onClose, onOpen }) {
   const { t } = useTranslation();
+  const notify = useNotify();
   const [rows, setRows] = useState([]);
+
   useEffect(() => {
-    api(`/requests?source=${source}`)
-      .then((d) => setRows(Array.isArray(d) ? d : d.requests || []))
-      .catch((loadRequestsListError) => {
-        console.error(`Failed to load requests list for source "${source}":`, loadRequestsListError);
-        setRows([]);
-      });
+    loadRequestsList();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
+
+  async function loadRequestsList() {
+    try {
+      const requestsListResponse = await api(`/requests?source=${source}`);
+      setRows(Array.isArray(requestsListResponse) ? requestsListResponse : requestsListResponse.requests || []);
+    } catch (loadRequestsListError) {
+      console.error("Failed to load requests list:", loadRequestsListError);
+      notify(loadRequestsListError.message || t("errors.unexpected"), "error");
+    }
+  }
 
   const cols = [
     { title: t("requestForm.number"), key: "req_id" },
     { title: t("requestForm.name"), key: "name" },
     { title: t("requestForm.phone"), key: "phone" },
-    { title: t("requestForm.date"), render: (r) => fmtTime(r.created_at) },
+    { title: t("requestForm.date"), render: (request) => fmtTime(request.created_at) },
     {
       title: t("requestForm.status"),
-      render: (r) => <span>{r.display ? r.display.status : r.status}</span>,
+      render: (request) => <span>{request.display ? request.display.status : request.status}</span>,
     },
     {
       title: t("requestForm.quantity"),
-      render: (r) =>
-        (r.items || []).reduce((s, it) => s + (Number(it.count) || 0), 0),
+      render: (request) =>
+        (request.items || []).reduce((total, item) => total + (Number(item.count) || 0), 0),
     },
     {
       title: "",
-      render: (r) => (
-        <button className="btn btn-sm btn-primary" onClick={() => onOpen(r)}>
+      render: (request) => (
+        <button className="btn btn-sm btn-primary" onClick={() => onOpen(request)}>
           {t("common.show")}
         </button>
       ),

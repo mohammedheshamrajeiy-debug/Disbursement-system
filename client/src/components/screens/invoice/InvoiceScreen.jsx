@@ -16,7 +16,7 @@ export default function InvoiceScreen() {
   const { t } = useTranslation();
   const { selectedRequest, setSelectedRequest, navigate } = useNav();
 
-  const [current, setCurrent] = useState(null);
+  const [currentRequest, setCurrentRequest] = useState(null);
   const [reqId, setReqId] = useState("");
   const [invNumber, setInvNumber] = useState("");
   const [invDate, setInvDate] = useState("");
@@ -50,36 +50,59 @@ export default function InvoiceScreen() {
 
   useEffect(() => {
     if (!reqId) {
-      setCurrent(null);
+      setCurrentRequest(null);
       return;
     }
-
-    api(`/requests/${encodeURIComponent(reqId)}`)
-      .then((d) => setCurrent(d.req))
-      .catch(() => setCurrent(null));
+    fetchRequestById(reqId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reqId]);
 
+  // Extracted so the effect body stays declarative and the try/catch
+  // doesn't get buried inside a useEffect callback.
+  async function fetchRequestById(targetReqId) {
+    try {
+      const requestDetailsResponse = await api(
+        `/requests/${encodeURIComponent(targetReqId)}`,
+      );
+      setCurrentRequest(requestDetailsResponse.req);
+    } catch (fetchRequestError) {
+      console.error("Failed to fetch request by id:", fetchRequestError);
+      setCurrentRequest(null);
+    }
+  }
+
   useEffect(() => {
-    if (!current) return;
-    setReqId(current.req_id || current.request_id || "");
+    if (!currentRequest) return;
+    populateFormFromRequest(currentRequest);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentRequest]);
+
+  function populateFormFromRequest(requestRecord) {
+    setReqId(requestRecord.req_id || requestRecord.request_id || "");
     setInvNumber(
-      current.invoice_id ||
-        current.invoice_number ||
-        current.accountant_bill_number ||
+      requestRecord.invoice_id ||
+        requestRecord.invoice_number ||
+        requestRecord.accountant_bill_number ||
         "",
     );
-    setInvDate(current.invoice_date || "");
-    setInvAmount(current.amount || "");
-    setSaleOrder(current.sale_order || "");
-    setInvoiceImage(current.invoice_image || current.invoice_images?.[0] || "");
-    setAccountantImage(current.accountant_image || "");
-  }, [current]);
+    setInvDate(requestRecord.invoice_date || "");
+    setInvAmount(requestRecord.amount || "");
+    setSaleOrder(requestRecord.sale_order || "");
+    setInvoiceImage(
+      requestRecord.invoice_image || requestRecord.invoice_images?.[0] || "",
+    );
+    setAccountantImage(requestRecord.accountant_image || "");
+  }
 
   async function upload(files, kind) {
-    const data = await uploadImages(files);
-    if (data.urls && data.urls.length) {
-      if (kind === "invoice") setInvoiceImage(data.urls[0]);
-      else setAccountantImage(data.urls[0]);
+    try {
+      const uploadResponse = await uploadImages(files);
+      if (!uploadResponse.urls || !uploadResponse.urls.length) return;
+      if (kind === "invoice") setInvoiceImage(uploadResponse.urls[0]);
+      else setAccountantImage(uploadResponse.urls[0]);
+    } catch (uploadAttachmentError) {
+      console.error("Failed to upload invoice attachment:", uploadAttachmentError);
+      notify(uploadAttachmentError.message || t("errors.unexpected"), "error");
     }
   }
 
@@ -88,27 +111,38 @@ export default function InvoiceScreen() {
     if (!invNumber.trim() && !invoiceImage)
       return notify(t("invoiceScreen.enterInvoiceNumberOrImage"), "error");
 
-    const data = await api(`/requests/${encodeURIComponent(reqId)}/invoice`, {
-      method: "POST",
-      body: {
-        invoice_id: invNumber,
-        invoice_date: invDate,
-        amount: invAmount,
-        sale_order: saleOrder,
-        images: [invoiceImage, accountantImage].filter(Boolean),
-      },
-    });
+    try {
+      const saveInvoiceResponse = await api(
+        `/requests/${encodeURIComponent(reqId)}/invoice`,
+        {
+          method: "POST",
+          body: {
+            invoice_id: invNumber,
+            invoice_date: invDate,
+            amount: invAmount,
+            sale_order: saleOrder,
+            images: [invoiceImage, accountantImage].filter(Boolean),
+          },
+        },
+      );
 
-    notify(data.message || t("invoiceScreen.invoiceSaved"));
-    setCurrent(data.req);
-    setSelectedRequest({ req_id: reqId, req: data.req });
+      notify(saveInvoiceResponse.message || t("invoiceScreen.invoiceSaved"));
+      setCurrentRequest(saveInvoiceResponse.req);
+      setSelectedRequest({ req_id: reqId, req: saveInvoiceResponse.req });
+    } catch (saveInvoiceError) {
+      console.error("Failed to save invoice:", saveInvoiceError);
+      notify(saveInvoiceError.message || t("errors.unexpected"), "error");
+    }
   }
 
-  function handleSavedRequestSelect(d) {
-    const id = d.req?.req_id || d.req?.request_id || d.req_id;
-    if (!id) return;
-    setReqId(id);
-    if (d.req) setCurrent(d.req);
+  function handleSavedRequestSelect(savedRequestSelection) {
+    const selectedRequestId =
+      savedRequestSelection.req?.req_id ||
+      savedRequestSelection.req?.request_id ||
+      savedRequestSelection.req_id;
+    if (!selectedRequestId) return;
+    setReqId(selectedRequestId);
+    if (savedRequestSelection.req) setCurrentRequest(savedRequestSelection.req);
   }
 
   function renderSection() {
@@ -143,7 +177,7 @@ export default function InvoiceScreen() {
 
     return (
       <InvoiceFormSection
-        current={current}
+        current={currentRequest}
         reqId={reqId}
         setReqId={setReqId}
         invNumber={invNumber}
@@ -172,13 +206,19 @@ export default function InvoiceScreen() {
         title={t("invoiceScreen.requestsAwaitingInvoice")}
         sections={["header", "notes"]}
         highlight={selectedRequest?.req_id}
-        onSelect={(r) => {
-          const id = r.req?.req_id || r.req?.request_id || r.req_id;
-          if (!id) return;
-          setReqId(id);
-          setSelectedRequest({ req_id: id, req: r.req || null });
-          if (r.req) {
-            setCurrent(r.req);
+        onSelect={(requestPanelSelection) => {
+          const selectedRequestId =
+            requestPanelSelection.req?.req_id ||
+            requestPanelSelection.req?.request_id ||
+            requestPanelSelection.req_id;
+          if (!selectedRequestId) return;
+          setReqId(selectedRequestId);
+          setSelectedRequest({
+            req_id: selectedRequestId,
+            req: requestPanelSelection.req || null,
+          });
+          if (requestPanelSelection.req) {
+            setCurrentRequest(requestPanelSelection.req);
           }
         }}
       />
