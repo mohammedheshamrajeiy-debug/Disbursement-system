@@ -8,6 +8,16 @@ import ImagesModal from "../../request/ImagesModal.jsx";
 import { useNav } from "../../../App.jsx";
 import { exportCsv } from "../../../utils.js";
 import useChatDrawer from "../../chat/useChatDrawer.jsx";
+import { useAsyncAction } from "../../../hooks/useAsyncAction.js";
+
+function toggleIdInSelectionSet(selectedIdSet, setSelectedIdSet, deviceId) {
+  setSelectedIdSet((previousSelectedIds) => {
+    const nextSelectedIds = new Set(previousSelectedIds);
+    if (nextSelectedIds.has(deviceId)) nextSelectedIds.delete(deviceId);
+    else nextSelectedIds.add(deviceId);
+    return nextSelectedIds;
+  });
+}
 
 export default function DevicesScreen() {
   const notify = useNotify();
@@ -18,24 +28,22 @@ export default function DevicesScreen() {
   const [request, setRequest] = useState(null);
   const [storageId, setStorageId] = useState("storage_1");
   const [storageCounts, setStorageCounts] = useState([]);
-  const [custItems, setCustItems] = useState([]);
+  const [customerStorageItems, setCustomerStorageItems] = useState([]);
   const [activeSection, setActiveSection] = useState("summary");
 
   const [cartonNo, setCartonNo] = useState("");
   const [cartonSku, setCartonSku] = useState("");
   const [cartonDuration, setCartonDuration] = useState("");
-  const [cartonTable, setCartonTable] = useState([]);
-  const [cartonSel, setCartonSel] = useState(new Set());
+  const [cartonDeviceTable, setCartonDeviceTable] = useState([]);
+  const [selectedCartonDeviceIds, setSelectedCartonDeviceIds] = useState(new Set());
 
-  const [custQuery, setCustQuery] = useState("");
-  const [custSel, setCustSel] = useState(new Set());
-  const [individualTable, setIndividualTable] = useState([]);
-  const [individualSel, setIndividualSel] = useState(new Set());
+  const [customerStorageSearchQuery, setCustomerStorageSearchQuery] = useState("");
+  const [selectedCustomerStorageItemIds, setSelectedCustomerStorageItemIds] = useState(new Set());
+  const [individualDeviceTable, setIndividualDeviceTable] = useState([]);
+  const [selectedIndividualDeviceIds, setSelectedIndividualDeviceIds] = useState(new Set());
+  const [customerImportScanCode, setCustomerImportScanCode] = useState("");
 
-  const [cartonFetchBusy, setCartonFetchBusy] = useState(false);
-  const [saveBusy, setSaveBusy] = useState(false);
-
-  const [method, setMethod] = useState("shipment");
+  const [deliveryMethod, setDeliveryMethod] = useState("shipment");
   const [bolNumber, setBolNumber] = useState("");
   const [carrier, setCarrier] = useState("");
   const [shipDate, setShipDate] = useState("");
@@ -44,7 +52,7 @@ export default function DevicesScreen() {
   const [handReceiver, setHandReceiver] = useState("");
   const [handNotes, setHandNotes] = useState("");
   const [handImage, setHandImage] = useState("");
-  const [view, setView] = useState(null);
+  const [imagePreviewUrls, setImagePreviewUrls] = useState(null);
 
   const drawerItems = [
     { key: "summary", label: t("devicesScreen.drawerSummary") },
@@ -63,14 +71,13 @@ export default function DevicesScreen() {
     onClose: () => setActiveSection("summary"),
   });
 
-  async function loadRequest(targetReqId) {
+  async function loadRequestById(requestId) {
     try {
-      const requestDetailsResponse = await api(
-        `/requests/${encodeURIComponent(targetReqId)}`,
-      );
-      setRequest({ ...requestDetailsResponse.req, display: requestDetailsResponse.display });
+      const requestResponse = await api(`/requests/${encodeURIComponent(requestId)}`);
+      setRequest({ ...requestResponse.req, display: requestResponse.display });
     } catch (loadRequestError) {
-      console.error("Failed to load request:", loadRequestError);
+      console.error(`Failed to load request "${requestId}":`, loadRequestError);
+      notify(t("devicesScreen.selectRequestFirst"), "error");
       setRequest(null);
     }
   }
@@ -78,7 +85,7 @@ export default function DevicesScreen() {
   useEffect(() => {
     if (selectedRequest && selectedRequest.req_id) {
       setReqId(selectedRequest.req_id);
-      loadRequest(selectedRequest.req_id);
+      loadRequestById(selectedRequest.req_id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedRequest]);
@@ -88,39 +95,30 @@ export default function DevicesScreen() {
       setRequest(null);
       return;
     }
-    loadRequest(reqId);
+    loadRequestById(reqId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reqId]);
 
-  async function loadStorageCounts() {
-    try {
-      const inventoryResponse = await api(`/inventory?storage_id=${storageId}`);
-      setStorageCounts(inventoryResponse.counts || []);
-    } catch (loadStorageCountsError) {
-      console.error("Failed to load storage counts:", loadStorageCountsError);
-      notify(loadStorageCountsError.message || t("errors.unexpected"), "error");
-    }
-  }
-
   useEffect(() => {
-    loadStorageCounts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    api(`/inventory?storage_id=${storageId}`)
+      .then((inventoryResponse) => setStorageCounts(inventoryResponse.counts || []))
+      .catch((loadCountsError) => {
+        console.error("Failed to load storage counts:", loadCountsError);
+        setStorageCounts([]);
+      });
   }, [storageId, request]);
 
-  async function loadCustomerStorageItems() {
-    try {
-      const customerItemsResponse = await api("/inventory/customer-items");
-      setCustItems(customerItemsResponse.items || []);
-    } catch (loadCustomerItemsError) {
-      console.error("Failed to load customer storage items:", loadCustomerItemsError);
-      notify(loadCustomerItemsError.message || t("errors.unexpected"), "error");
-    }
-  }
-
+  // "Import from storage" (browse list + barcode scan) now reads from
+  // whichever storage is selected on the radio buttons, not always مخزن
+  // خدمة العملاء — so this has to re-run whenever storageId changes.
   useEffect(() => {
-    loadCustomerStorageItems();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [request]);
+    api(`/inventory/customer-items?storage_id=${storageId}`)
+      .then((inventoryResponse) => setCustomerStorageItems(inventoryResponse.items || []))
+      .catch((loadCustomerItemsError) => {
+        console.error(`Failed to load items for storage "${storageId}":`, loadCustomerItemsError);
+        setCustomerStorageItems([]);
+      });
+  }, [request, storageId]);
 
   const currentDevices = request
     ? request.devices_data || request.devices_serials || []
@@ -129,20 +127,17 @@ export default function DevicesScreen() {
   const customerName = request?.name || "—";
   const invoiceNumber = request?.display?.invoice_number || request?.invoice_number || "—";
 
-  async function fetchCarton() {
-    // Guard against a double Enter/click firing this twice before the first
-    // call finishes — without this, both calls read the same (still empty)
-    // `cartonTable` and both think none of the carton's devices are added
-    // yet, so the whole carton gets pushed in twice.
-    if (cartonFetchBusy) return;
-    if (!cartonNo.trim()) return notify(t("devicesScreen.enterCartonNo"), "error");
-    setCartonFetchBusy(true);
+  const [isFetchingCarton, fetchCarton] = useAsyncAction(async () => {
+    if (!cartonNo.trim()) {
+      notify(t("devicesScreen.enterCartonNo"), "error");
+      return;
+    }
     try {
-      const cartonQueryParams = new URLSearchParams({
+      const cartonLookupParams = new URLSearchParams({
         carton: cartonNo.trim(),
         storage_id: storageId,
       });
-      const cartonLookupResponse = await api(`/inventory/carton?${cartonQueryParams}`);
+      const cartonLookupResponse = await api(`/inventory/carton?${cartonLookupParams}`);
       if (!cartonLookupResponse.items.length) {
         notify(
           t("devicesScreen.cartonNotFound", {
@@ -153,92 +148,122 @@ export default function DevicesScreen() {
         );
         return;
       }
-      const cartonItemsWithMeta = cartonLookupResponse.items.map((cartonItem) => ({
-        ...cartonItem,
+      const cartonDevicesWithMeta = cartonLookupResponse.items.map((cartonDevice) => ({
+        ...cartonDevice,
         sku: cartonSku.trim(),
         duration: cartonDuration.trim(),
       }));
-      const existingCartonIds = new Set(cartonTable.map((row) => row.ID));
-      const newCartonItems = cartonItemsWithMeta.filter(
-        (row) => !existingCartonIds.has(row.ID),
+      const existingDeviceIds = new Set(cartonDeviceTable.map((device) => device.ID));
+      const newCartonDevices = cartonDevicesWithMeta.filter(
+        (cartonDevice) => !existingDeviceIds.has(cartonDevice.ID),
       );
-      setCartonTable((previousCartonTable) => [...previousCartonTable, ...newCartonItems]);
-      notify(t("devicesScreen.addedFromCarton", { count: newCartonItems.length }));
+      setCartonDeviceTable((previousTable) => [...previousTable, ...newCartonDevices]);
+      notify(t("devicesScreen.addedFromCarton", { count: newCartonDevices.length }));
       setCartonNo("");
     } catch (fetchCartonError) {
-      console.error("Failed to fetch carton:", fetchCartonError);
-      notify(fetchCartonError.message || t("errors.unexpected"), "error");
-    } finally {
-      setCartonFetchBusy(false);
+      console.error(`Failed to fetch carton "${cartonNo}":`, fetchCartonError);
+      notify(
+        fetchCartonError.message ||
+          t("devicesScreen.cartonNotFound", {
+            carton: cartonNo.trim(),
+            storage: t("storage." + storageId),
+          }),
+        "error",
+      );
     }
-  }
+  });
 
   function deleteCarton() {
     if (!cartonNo.trim()) return notify(t("devicesScreen.enterCartonNo"), "error");
-    const cartonNumberToDelete = cartonNo.trim();
-    const remainingCartonRows = cartonTable.filter(
-      (row) => String(row.CartonSerialNo || "") !== cartonNumberToDelete,
+    const trimmedCartonNumber = cartonNo.trim();
+    const remainingCartonDevices = cartonDeviceTable.filter(
+      (cartonDevice) => String(cartonDevice.CartonSerialNo || "") !== trimmedCartonNumber,
     );
-    const removedCartonRowCount = cartonTable.length - remainingCartonRows.length;
-    if (!removedCartonRowCount) {
-      notify(t("devicesScreen.cartonNotInTable", { carton: cartonNumberToDelete }), "error");
+    const removedDeviceCount = cartonDeviceTable.length - remainingCartonDevices.length;
+    if (!removedDeviceCount) {
+      notify(t("devicesScreen.cartonNotInTable", { carton: trimmedCartonNumber }), "error");
       return;
     }
-    setCartonTable(remainingCartonRows);
-    setCartonSel((previousSelection) => {
-      const updatedSelection = new Set(previousSelection);
-      for (const row of cartonTable) {
-        if (String(row.CartonSerialNo || "") === cartonNumberToDelete) {
-          updatedSelection.delete(row.ID);
+    setCartonDeviceTable(remainingCartonDevices);
+    setSelectedCartonDeviceIds((previousSelectedIds) => {
+      const nextSelectedIds = new Set(previousSelectedIds);
+      for (const cartonDevice of cartonDeviceTable) {
+        if (String(cartonDevice.CartonSerialNo || "") === trimmedCartonNumber) {
+          nextSelectedIds.delete(cartonDevice.ID);
         }
       }
-      return updatedSelection;
+      return nextSelectedIds;
     });
     notify(
       t("devicesScreen.deletedFromCarton", {
-        count: removedCartonRowCount,
-        carton: cartonNumberToDelete,
+        count: removedDeviceCount,
+        carton: trimmedCartonNumber,
       }),
     );
     setCartonNo("");
   }
 
   function addCustSelected() {
-    const selectedCustomerItems = custItems.filter((row) => custSel.has(row.ID));
-    if (!selectedCustomerItems.length) {
+    const pickedCustomerStorageItems = customerStorageItems.filter((storageItem) =>
+      selectedCustomerStorageItemIds.has(storageItem.ID),
+    );
+    if (!pickedCustomerStorageItems.length) {
       notify(t("devicesScreen.selectFromCustomerStorage"), "error");
       return;
     }
-    const existingIndividualIds = new Set(individualTable.map((row) => row.ID));
-    const newIndividualItems = selectedCustomerItems.filter(
-      (row) => !existingIndividualIds.has(row.ID),
+    const existingDeviceIds = new Set(individualDeviceTable.map((device) => device.ID));
+    const newIndividualDevices = pickedCustomerStorageItems.filter(
+      (storageItem) => !existingDeviceIds.has(storageItem.ID),
     );
-    setIndividualTable((previousIndividualTable) => [
-      ...previousIndividualTable,
-      ...newIndividualItems,
-    ]);
-    notify(t("devicesScreen.addedDevices", { count: newIndividualItems.length }));
-    setCustSel(new Set());
+    setIndividualDeviceTable((previousTable) => [...previousTable, ...newIndividualDevices]);
+    notify(t("devicesScreen.addedDevices", { count: newIndividualDevices.length }));
+    setSelectedCustomerStorageItemIds(new Set());
+  }
+
+  // Barcode-scan add for "Import from storage" — looks the code up in
+  // whichever storage is selected on the radio buttons (storageId), not
+  // hardcoded to مخزن خدمة العملاء. Mirrors the carton-fetch flow above,
+  // just for a single device instead of a whole carton.
+  async function addScannedItem() {
+    const code = customerImportScanCode.trim();
+    if (!code) return;
+    if (individualDeviceTable.some((device) => device.ID === code)) {
+      notify(t("devicesScreen.barcodeAlreadyAdded"), "error");
+      return;
+    }
+    try {
+      const lookupParams = new URLSearchParams({ code, storage_id: storageId });
+      const lookupResponse = await api(`/inventory/lookup?${lookupParams}`);
+      if (!lookupResponse.item) {
+        notify(t("devicesScreen.barcodeNotFound", { code }), "error");
+        return;
+      }
+      setIndividualDeviceTable((previousTable) => [...previousTable, lookupResponse.item]);
+      setCustomerImportScanCode("");
+    } catch (lookupError) {
+      console.error(`Failed to look up device "${code}" in storage "${storageId}":`, lookupError);
+      notify(lookupError.message || t("devicesScreen.barcodeNotFound", { code }), "error");
+    }
   }
 
   function deleteSelected() {
-    const remainingCartonRows = cartonTable.filter((row) => !cartonSel.has(row.ID));
-    const remainingIndividualRows = individualTable.filter(
-      (row) => !individualSel.has(row.ID),
+    setCartonDeviceTable((previousTable) =>
+      previousTable.filter((device) => !selectedCartonDeviceIds.has(device.ID)),
     );
-    setCartonTable(remainingCartonRows);
-    setIndividualTable(remainingIndividualRows);
-    setCartonSel(new Set());
-    setIndividualSel(new Set());
+    setIndividualDeviceTable((previousTable) =>
+      previousTable.filter((device) => !selectedIndividualDeviceIds.has(device.ID)),
+    );
+    setSelectedCartonDeviceIds(new Set());
+    setSelectedIndividualDeviceIds(new Set());
     notify(t("devicesScreen.deletedSelected"));
   }
 
   function deleteAll() {
     if (!window.confirm(t("devicesScreen.confirmDeleteAll"))) return;
-    setCartonTable([]);
-    setIndividualTable([]);
-    setCartonSel(new Set());
-    setIndividualSel(new Set());
+    setCartonDeviceTable([]);
+    setIndividualDeviceTable([]);
+    setSelectedCartonDeviceIds(new Set());
+    setSelectedIndividualDeviceIds(new Set());
   }
 
   function exportDevices() {
@@ -256,157 +281,137 @@ export default function DevicesScreen() {
         "SKU",
         t("devicesScreen.duration"),
       ],
-      cartonTable
-        .concat(individualTable)
-        .map((row) => [
-          customerName,
-          invoiceNumber,
-          row.ID,
-          row.CartonSerialNo,
-          row.DecoderSerialNo,
-          row.ChipSerialNo,
-          row.CardSerialNo,
-          row.Model_name,
-          row.sku,
-          row.duration,
-        ]),
+      cartonDeviceTable.concat(individualDeviceTable).map((deviceRow) => [
+        customerName,
+        invoiceNumber,
+        deviceRow.ID,
+        deviceRow.CartonSerialNo,
+        deviceRow.DecoderSerialNo,
+        deviceRow.ChipSerialNo,
+        deviceRow.CardSerialNo,
+        deviceRow.Model_name,
+        deviceRow.sku,
+        deviceRow.duration,
+      ]),
     );
   }
 
   function buildDevicesData() {
     return [
-      ...cartonTable.map((row) => ({ ...row, import_source: "carton" })),
-      ...individualTable.map((row) => ({ ...row, import_source: "individual" })),
+      ...cartonDeviceTable.map((device) => ({ ...device, import_source: "carton" })),
+      ...individualDeviceTable.map((device) => ({ ...device, import_source: "individual" })),
     ];
   }
 
-  async function saveAndDeduct() {
-    // Same class of bug as fetchCarton: without a lock, a second click
-    // before the first request returns re-sends the same devices and the
-    // server appended them again (server also de-dupes now, but stopping
-    // the double request here is still the right fix).
-    if (saveBusy) return;
-    if (!reqId) return notify(t("devicesScreen.selectRequestFirst"), "error");
-    const devicesToSave = buildDevicesData();
-    if (!devicesToSave.length && !(request && request.devices_confirmed)) {
+  const [isSavingDevices, saveAndDeduct] = useAsyncAction(async () => {
+    if (!reqId) {
+      notify(t("devicesScreen.selectRequestFirst"), "error");
+      return;
+    }
+    const devicesToDispatch = buildDevicesData();
+    if (!devicesToDispatch.length && !(request && request.devices_confirmed)) {
       notify(t("devicesScreen.noDevicesInTables"), "error");
       return;
     }
-    setSaveBusy(true);
     try {
-      const confirmDispatchResponse = await api(
+      const dispatchResponse = await api(
         `/requests/${encodeURIComponent(reqId)}/confirm-dispatch`,
-        {
-          method: "POST",
-          body: { devices_data: devicesToSave, storage_id: storageId },
-        },
+        { method: "POST", body: { devices_data: devicesToDispatch, storage_id: storageId } },
       );
-      notify(confirmDispatchResponse.summary || t("devicesScreen.savedAndDeducted"));
-      setCartonTable([]);
-      setIndividualTable([]);
-      setCartonSel(new Set());
-      setIndividualSel(new Set());
-      setRequest({ ...confirmDispatchResponse.req, display: null });
-    } catch (saveAndDeductError) {
-      console.error("Failed to save devices and deduct balance:", saveAndDeductError);
-      notify(saveAndDeductError.message || t("errors.unexpected"), "error");
-    } finally {
-      setSaveBusy(false);
+      notify(dispatchResponse.summary || t("devicesScreen.savedAndDeducted"));
+      setCartonDeviceTable([]);
+      setIndividualDeviceTable([]);
+      setSelectedCartonDeviceIds(new Set());
+      setSelectedIndividualDeviceIds(new Set());
+      setRequest({ ...dispatchResponse.req, display: null });
+    } catch (dispatchError) {
+      console.error(`Failed to confirm dispatch for request "${reqId}":`, dispatchError);
+      notify(dispatchError.message || t("devicesScreen.noDevicesInTables"), "error");
+    }
+  });
+
+  async function uploadDeliveryImage(files, imageKind) {
+    try {
+      const uploadResponse = await uploadImages(files);
+      if (uploadResponse.urls && uploadResponse.urls.length) {
+        if (imageKind === "ship") setShipImage(uploadResponse.urls[0]);
+        else setHandImage(uploadResponse.urls[0]);
+      }
+    } catch (uploadImageError) {
+      console.error(`Failed to upload ${imageKind} delivery image:`, uploadImageError);
+      notify(t("devicesScreen.enterBolNumber"), "error");
     }
   }
 
-  async function uploadImage(files, kind) {
-    try {
-      const uploadResponse = await uploadImages(files);
-      if (!uploadResponse.urls || !uploadResponse.urls.length) return;
-      if (kind === "ship") setShipImage(uploadResponse.urls[0]);
-      else setHandImage(uploadResponse.urls[0]);
-    } catch (uploadImageError) {
-      console.error("Failed to upload delivery image:", uploadImageError);
-      notify(uploadImageError.message || t("errors.unexpected"), "error");
+  async function submitShipmentDelivery() {
+    if (!bolNumber.trim()) {
+      notify(t("devicesScreen.enterBolNumber"), "error");
+      return false;
     }
+    await api(`/requests/${encodeURIComponent(reqId)}/shipment`, {
+      method: "POST",
+      body: { bol_number: bolNumber, carrier, shipment_date: shipDate, image: shipImage },
+    });
+    notify(t("devicesScreen.shipmentSaved"));
+    setBolNumber("");
+    setCarrier("");
+    setShipDate("");
+    setShipImage("");
+    return true;
+  }
+
+  async function submitHandDelivery() {
+    await api(`/requests/${encodeURIComponent(reqId)}/hand-delivery`, {
+      method: "POST",
+      body: { delivery_date: handDate, receiver: handReceiver, notes: handNotes, image: handImage },
+    });
+    notify(t("devicesScreen.handDeliverySaved"));
+    setHandDate("");
+    setHandReceiver("");
+    setHandNotes("");
+    setHandImage("");
+    return true;
   }
 
   async function saveDelivery() {
-    if (!reqId) return notify(t("devicesScreen.selectRequestFirst"), "error");
+    if (!reqId) {
+      notify(t("devicesScreen.selectRequestFirst"), "error");
+      return;
+    }
     try {
-      if (method === "shipment") {
-        if (!bolNumber.trim()) {
-          notify(t("devicesScreen.enterBolNumber"), "error");
-          return;
-        }
-        await api(`/requests/${encodeURIComponent(reqId)}/shipment`, {
-          method: "POST",
-          body: {
-            bol_number: bolNumber,
-            carrier,
-            shipment_date: shipDate,
-            image: shipImage,
-          },
-        });
-        notify(t("devicesScreen.shipmentSaved"));
-        setBolNumber("");
-        setCarrier("");
-        setShipDate("");
-        setShipImage("");
-      } else {
-        await api(`/requests/${encodeURIComponent(reqId)}/hand-delivery`, {
-          method: "POST",
-          body: {
-            delivery_date: handDate,
-            receiver: handReceiver,
-            notes: handNotes,
-            image: handImage,
-          },
-        });
-        notify(t("devicesScreen.handDeliverySaved"));
-        setHandDate("");
-        setHandReceiver("");
-        setHandNotes("");
-        setHandImage("");
-      }
-      loadRequest(reqId);
+      const deliverySavedSuccessfully =
+        deliveryMethod === "shipment" ? await submitShipmentDelivery() : await submitHandDelivery();
+      if (deliverySavedSuccessfully) await loadRequestById(reqId);
     } catch (saveDeliveryError) {
-      console.error("Failed to save delivery data:", saveDeliveryError);
-      notify(saveDeliveryError.message || t("errors.unexpected"), "error");
+      console.error(`Failed to save delivery for request "${reqId}":`, saveDeliveryError);
+      notify(saveDeliveryError.message || t("devicesScreen.selectRequestFirst"), "error");
     }
   }
 
-  function handleSavedRequestSelect(savedRequestSelection) {
+  function handleSavedRequestSelect(selectedRequestPayload) {
     const selectedRequestId =
-      savedRequestSelection.req.req_id ||
-      savedRequestSelection.req.request_id ||
-      savedRequestSelection.req_id;
+      selectedRequestPayload.req.req_id ||
+      selectedRequestPayload.req.request_id ||
+      selectedRequestPayload.req_id;
     setReqId(selectedRequestId);
-    setRequest({ ...savedRequestSelection.req, display: savedRequestSelection.display });
+    setRequest({ ...selectedRequestPayload.req, display: selectedRequestPayload.display });
   }
 
-  const countsFor = useMemo(() => {
-    const countsByStorageId = {};
-    for (const storageCount of storageCounts) countsByStorageId[storageCount.id] = storageCount.count;
-    return countsByStorageId;
+  const countsByStorageId = useMemo(() => {
+    const countsMap = {};
+    for (const storageCount of storageCounts) countsMap[storageCount.id] = storageCount.count;
+    return countsMap;
   }, [storageCounts]);
 
-  const filteredCust = useMemo(() => {
-    const normalizedQuery = custQuery.trim().toLowerCase();
-    if (!normalizedQuery) return custItems;
-    return custItems.filter((row) =>
-      Object.values(row).some((value) =>
-        String(value || "")
-          .toLowerCase()
-          .includes(normalizedQuery),
+  const filteredCustomerStorageItems = useMemo(() => {
+    const normalizedSearchQuery = customerStorageSearchQuery.trim().toLowerCase();
+    if (!normalizedSearchQuery) return customerStorageItems;
+    return customerStorageItems.filter((storageItem) =>
+      Object.values(storageItem).some((fieldValue) =>
+        String(fieldValue || "").toLowerCase().includes(normalizedSearchQuery),
       ),
     );
-  }, [custItems, custQuery]);
-
-  function toggle(selectionSet, setSelectionSet, id) {
-    setSelectionSet((previousSelection) => {
-      const updatedSelection = new Set(previousSelection);
-      if (updatedSelection.has(id)) updatedSelection.delete(id);
-      else updatedSelection.add(id);
-      return updatedSelection;
-    });
-  }
+  }, [customerStorageItems, customerStorageSearchQuery]);
 
   return (
     <div className="request-form-root">
@@ -417,12 +422,12 @@ export default function DevicesScreen() {
         sections={["header", "notes", "invoice", "shipment", "hand", "devices"]}
         highlight={selectedRequest?.req_id}
         showDetails={false}
-        onSelect={(requestPanelSelection) => {
+        onSelect={(selectedRequestPayload) => {
           const selectedRequestId =
-            requestPanelSelection.req.req_id || requestPanelSelection.req.request_id;
+            selectedRequestPayload.req.req_id || selectedRequestPayload.req.request_id;
           setReqId(selectedRequestId);
-          setRequest({ ...requestPanelSelection.req, display: requestPanelSelection.display });
-          setSelectedRequest({ req_id: selectedRequestId, req: requestPanelSelection.req });
+          setRequest({ ...selectedRequestPayload.req, display: selectedRequestPayload.display });
+          setSelectedRequest({ req_id: selectedRequestId, req: selectedRequestPayload.req });
         }}
       />
       <div className="request-form-layout">
@@ -431,61 +436,66 @@ export default function DevicesScreen() {
             chat.content
           ) : (
             <DevicesSection
-            activeSection={activeSection}
-            setActiveSection={setActiveSection}
-            selectedRequest={selectedRequest}
-            onSavedRequestSelect={handleSavedRequestSelect}
-            reqId={reqId}
-            setReqId={setReqId}
-            storageId={storageId}
-            setStorageId={setStorageId}
-            countsFor={countsFor}
-            request={request}
-            currentDevices={currentDevices}
-            customerName={customerName}
-            invoiceNumber={invoiceNumber}
-            cartonNo={cartonNo}
-            setCartonNo={setCartonNo}
-            cartonSku={cartonSku}
-            setCartonSku={setCartonSku}
-            cartonDuration={cartonDuration}
-            setCartonDuration={setCartonDuration}
-            fetchCarton={fetchCarton}
-            deleteCarton={deleteCarton}
-            cartonTable={cartonTable}
-            setCartonTable={setCartonTable}
-            cartonSel={cartonSel}
-            setCartonSel={setCartonSel}
-            custQuery={custQuery}
-            setCustQuery={setCustQuery}
-            addCustSelected={addCustSelected}
-            custSel={custSel}
-            setCustSel={setCustSel}
-            filteredCust={filteredCust}
-            toggle={toggle}
-            method={method}
-            setMethod={setMethod}
-            bolNumber={bolNumber}
-            setBolNumber={setBolNumber}
-            carrier={carrier}
-            setCarrier={setCarrier}
-            shipDate={shipDate}
-            setShipDate={setShipDate}
-            shipImage={shipImage}
-            handDate={handDate}
-            setHandDate={setHandDate}
-            handReceiver={handReceiver}
-            setHandReceiver={setHandReceiver}
-            handNotes={handNotes}
-            setHandNotes={setHandNotes}
-            handImage={handImage}
-            uploadImage={uploadImage}
-            saveDelivery={saveDelivery}
-            setView={setView}
-            saveAndDeduct={saveAndDeduct}
+              activeSection={activeSection}
+              setActiveSection={setActiveSection}
+              selectedRequest={selectedRequest}
+              onSavedRequestSelect={handleSavedRequestSelect}
+              reqId={reqId}
+              setReqId={setReqId}
+              storageId={storageId}
+              setStorageId={setStorageId}
+              countsFor={countsByStorageId}
+              request={request}
+              currentDevices={currentDevices}
+              customerName={customerName}
+              invoiceNumber={invoiceNumber}
+              cartonNo={cartonNo}
+              setCartonNo={setCartonNo}
+              cartonSku={cartonSku}
+              setCartonSku={setCartonSku}
+              cartonDuration={cartonDuration}
+              setCartonDuration={setCartonDuration}
+              fetchCarton={fetchCarton}
+              deleteCarton={deleteCarton}
+              cartonTable={cartonDeviceTable}
+              setCartonTable={setCartonDeviceTable}
+              cartonSel={selectedCartonDeviceIds}
+              setCartonSel={setSelectedCartonDeviceIds}
+              custQuery={customerStorageSearchQuery}
+              setCustQuery={setCustomerStorageSearchQuery}
+              addCustSelected={addCustSelected}
+              custSel={selectedCustomerStorageItemIds}
+              setCustSel={setSelectedCustomerStorageItemIds}
+              filteredCust={filteredCustomerStorageItems}
+              scanCode={customerImportScanCode}
+              setScanCode={setCustomerImportScanCode}
+              addScannedItem={addScannedItem}
+              toggle={toggleIdInSelectionSet}
+              method={deliveryMethod}
+              setMethod={setDeliveryMethod}
+              bolNumber={bolNumber}
+              setBolNumber={setBolNumber}
+              carrier={carrier}
+              setCarrier={setCarrier}
+              shipDate={shipDate}
+              setShipDate={setShipDate}
+              shipImage={shipImage}
+              handDate={handDate}
+              setHandDate={setHandDate}
+              handReceiver={handReceiver}
+              setHandReceiver={setHandReceiver}
+              handNotes={handNotes}
+              setHandNotes={setHandNotes}
+              handImage={handImage}
+              uploadImage={uploadDeliveryImage}
+              saveDelivery={saveDelivery}
+              setView={setImagePreviewUrls}
+              saveAndDeduct={saveAndDeduct}
               deleteSelected={deleteSelected}
               deleteAll={deleteAll}
               exportDevices={exportDevices}
+              isFetchingCarton={isFetchingCarton}
+              isSavingDevices={isSavingDevices}
             />
           )}
         </div>
@@ -507,11 +517,11 @@ export default function DevicesScreen() {
         </div>
       </div>
 
-      {view ? (
+      {imagePreviewUrls ? (
         <ImagesModal
           title={t("devicesScreen.shipImagesTitle")}
-          urls={view}
-          onClose={() => setView(null)}
+          urls={imagePreviewUrls}
+          onClose={() => setImagePreviewUrls(null)}
         />
       ) : null}
     </div>

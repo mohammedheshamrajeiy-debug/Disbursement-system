@@ -42,6 +42,20 @@ export function inventoryRoutes(dm) {
     res.json({ items, storage_id: sid, label: dm.getStorageLabel(sid) });
   });
 
+  // Single-code lookup within an arbitrary storage — used by the devices
+  // screen's barcode-scan import. Unlike /carton, this matches one device
+  // by any of its serial fields (chip/receiver/card/ID), not a whole
+  // carton batch, and it's scoped to whichever storage the caller picks
+  // (the radio buttons on the devices screen), not always مخزن خدمة
+  // العملاء.
+  router.get('/lookup', (req, res) => {
+    const code = String(req.query.code || '').trim();
+    const sid = dm._normalizeStorageId(req.query.storage_id || null);
+    if (!code) return res.json({ item: null });
+    const items = dm.findInventoryBySerial(code, sid);
+    res.json({ item: items[0] || null, storage_id: sid });
+  });
+
   router.get('/summary', (req, res) => {
     res.json(inventoryService.getFinancialSummary());
   });

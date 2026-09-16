@@ -1,4 +1,4 @@
-import { INVENTORY_STORAGE_CUSTOMER, INVENTORY_STORAGE_RETURN, STATUS_DISPATCHED } from '../config.js';
+import { INVENTORY_STORAGE_RETURN, STATUS_DISPATCHED } from '../config.js';
 import { parseReqId } from './requestService.js';
 import { t as defaultT } from '../i18n.js';
 
@@ -34,19 +34,13 @@ export class DeviceService {
       throw new Error(t('errors.devicesAlreadySaved'));
     }
 
-    const cartonSid = this.dm._normalizeStorageId(storageId);
-    const customerSid = this.dm._normalizeStorageId(INVENTORY_STORAGE_CUSTOMER);
-
-    const cartonDevices = devicesData.filter((d) => d.import_source === 'carton');
-    const individualDevices = devicesData.filter((d) => d.import_source !== 'carton');
-
-    const removedCarton = cartonDevices.length
-      ? this.dm.removeInventoryItems(cartonDevices, cartonSid)
-      : 0;
-    const removedIndividual = individualDevices.length
-      ? this.dm.removeInventoryItems(individualDevices, customerSid)
-      : 0;
-    const inventoryRemoved = removedCarton + removedIndividual;
+    // Everything dispatched from this screen — carton-imported or scanned
+    // in one at a time by barcode — now comes from a single storage: the
+    // one picked on the devices screen's radio buttons. Removal only
+    // touches that storage, whatever it is (no more hardcoding مخزن خدمة
+    // العملاء for the barcode/individual path).
+    const selectedSid = this.dm._normalizeStorageId(storageId);
+    const removed = this.dm.removeInventoryItems(devicesData, selectedSid);
 
     const req = this.dm.getRequest(reqId);
     req.devices_data = [...(req.devices_data || []), ...devicesData];
@@ -56,37 +50,22 @@ export class DeviceService {
     req.devices_confirmed = true;
     req.status = STATUS_DISPATCHED;
     req.devices_confirmed_at = new Date().toISOString();
-    req.inventory_storage = cartonSid;
-    req.customer_inventory_storage = customerSid;
+    req.inventory_storage = selectedSid;
     this.dm.recordCustomerDevices(req.name, devicesData, { req_id: reqId });
     req.customer_devices_recorded = true;
     this.dm.saveRequest(reqId);
 
     const summaryParts = [t('summary.devicesSaved', { count: devicesData.length })];
-    if (removedCarton)
+    if (removed)
       summaryParts.push(
         t('summary.deductedFrom', {
-          storage: t('storage.' + cartonSid),
-          count: removedCarton,
+          storage: t('storage.' + selectedSid),
+          count: removed,
         }),
       );
-    if (removedIndividual)
-      summaryParts.push(
-        t('summary.deductedFrom', {
-          storage: t('storage.' + customerSid),
-          count: removedIndividual,
-        }),
-      );
-    const logDetail = [
-      removedCarton
-        ? `خصم من ${this.dm.getStorageLabel(cartonSid)}: ${removedCarton}`
-        : '',
-      removedIndividual
-        ? `خصم من ${this.dm.getStorageLabel(customerSid)}: ${removedIndividual}`
-        : '',
-    ]
-      .filter(Boolean)
-      .join(' | ') || 'بدون خصم من المخزون';
+    const logDetail = removed
+      ? `خصم من ${this.dm.getStorageLabel(selectedSid)}: ${removed}`
+      : 'بدون خصم من المخزون';
     this.dm.log.logOperation(
       'save_devices',
       `حفظ ${devicesData.length} جهاز للطلب ${reqId} | ${logDetail}`,

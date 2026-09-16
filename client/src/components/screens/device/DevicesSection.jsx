@@ -44,6 +44,9 @@ export default function DevicesSection({
   custSel,
   setCustSel,
   filteredCust,
+  scanCode,
+  setScanCode,
+  addScannedItem,
 
   toggle,
 
@@ -143,6 +146,10 @@ export default function DevicesSection({
             customerName={customerName}
             invoiceNumber={invoiceNumber}
             toggle={toggle}
+            storageId={storageId}
+            scanCode={scanCode}
+            setScanCode={setScanCode}
+            addScannedItem={addScannedItem}
           />
         ) : null}
       </>

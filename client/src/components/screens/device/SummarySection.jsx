@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+﻿import { useTranslation } from "react-i18next";
 import { Card } from "../../ui.jsx";
 import RequestDetails from "../../request/RequestDetails.jsx";
 
@@ -6,6 +6,7 @@ const STORAGES = [
   { id: "storage_1", label: "storage.storage_1" },
   { id: "storage_2", label: "storage.storage_2" },
   { id: "storage_return", label: "storage.storage_return" },
+  { id: "storage_customer", label: "storage.storage_customer" },
 ];
 
 export default function SummarySection({
@@ -32,20 +33,6 @@ export default function SummarySection({
             placeholder={t("summarySection.requestNumberPlaceholder")}
           />
         </div>
-        <div className="radio-row">
-          {STORAGES.map((storageOption) => (
-            <label key={storageOption.id}>
-              <input
-                type="radio"
-                name="storage"
-                checked={storageId === storageOption.id}
-                onChange={() => setStorageId(storageOption.id)}
-              />
-              {t(storageOption.label)}
-            </label>
-          ))}
-          {countsFor[storageId] != null && <b>({countsFor[storageId]})</b>}
-        </div>
       </div>
       {request && (
         <div className="info-bar" style={{ marginTop: 10 }}>
@@ -62,12 +49,7 @@ export default function SummarySection({
             {t("summarySection.savedDevices")}: <b>{currentDevices.length}</b>
           </span>
           <span>
-            {t("summarySection.balance")}:{" "}
-            <b>
-              {request.financial_deducted
-                ? t("summarySection.deducted")
-                : t("summarySection.notDeducted")}
-            </b>
+            {t("summarySection.balance")}: <b>{request.financial_deducted ? t("summarySection.deducted") : t("summarySection.notDeducted")}</b>
           </span>
         </div>
       )}
@@ -80,7 +62,28 @@ export default function SummarySection({
       <div className="field">
         <label>{t("summarySection.importHeader")}</label>
       </div>
-      <div className="form-row" style={{ marginTop: 14 }}>
+      {/* Storage radios and the import-panel toggles live on the same
+          row now, instead of the radios sitting on their own line above
+          the buttons — makes the "which storage" choice and "import
+          from where" action read as one unit. */}
+      <div
+        className="form-row"
+        style={{ marginTop: 10, alignItems: "center", flexWrap: "wrap" }}
+      >
+        <div className="radio-row" style={{ flex: 1 }}>
+          {STORAGES.map((s) => (
+            <label key={s.id}>
+              <input
+                type="radio"
+                name="storage"
+                checked={storageId === s.id}
+                onChange={() => setStorageId(s.id)}
+              />
+              {t(s.label)}
+            </label>
+          ))}
+          {countsFor[storageId] != null && <b>({countsFor[storageId]})</b>}
+        </div>
         <button
           className={`btn ${importPanel === "carton" && "btn-primary"}`}
           type="button"
