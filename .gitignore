@@ -7,4 +7,3 @@ server/uploads/*
 *.tmp
 .DS_Store
 out/
-graphify-out/

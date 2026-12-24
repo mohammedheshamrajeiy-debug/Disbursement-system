@@ -196,7 +196,7 @@ export default function ActivationScreen() {
     },
     {
       title: t("activationScreen.activationDate"),
-      render: (r) => (r.active ? r.active.date : "—"),
+      render: (r) => (r.active ? r.active.date : "ï¿½"),
     },
   ];
 
