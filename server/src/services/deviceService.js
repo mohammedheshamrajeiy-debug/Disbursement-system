@@ -51,7 +51,6 @@ export class DeviceService {
     req.status = STATUS_DISPATCHED;
     req.devices_confirmed_at = new Date().toISOString();
     req.inventory_storage = selectedSid;
-    this.dm.recordCustomerDevices(req.name, devicesData, { req_id: reqId });
     req.customer_devices_recorded = true;
     this.dm.saveRequest(reqId);
 
@@ -178,7 +177,10 @@ export class DeviceService {
       'return_devices',
       `إرجاع ${returned.length} جهاز من الطلب ${reqId} إلى ${this.dm.getStorageLabel(returnSid)}`,
     );
-    this.dm.syncCustomerDevicesFile(req.name);
+    this.dm.markCustomerDevicesReturned(
+      req.name,
+      returned.map((device) => device.ID),
+    );
 
     const summary = t('summary.devicesReturned', {
       count: returned.length,
