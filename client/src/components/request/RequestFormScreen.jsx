@@ -9,7 +9,7 @@ import {
   useNotify,
   fmtTime,
 } from "../ui.jsx";
-import DetailSection from "./DetailSection.jsx";
+import ReportPanel from "./ReportPanel.jsx";
 import ImagesModal from "./ImagesModal.jsx";
 import ReturnsPanel from "./ReturnsPanel.jsx";
 import DefectsPanel from "./DefectsPanel.jsx";
@@ -322,18 +322,8 @@ export default function RequestFormScreen({ source, typeLabel }) {
     }
     if (activeSection === "saved") {
       return (
-        <DetailSection
+        <ReportPanel
           source={source}
-          title={t("requestForm.savedRequestsWithType", { type: typeLabel })}
-          sections={[
-            "header",
-            "notes",
-            "invoice",
-            "shipment",
-            "hand",
-            "devices",
-          ]}
-          hideFinancial
           highlight={saved ? saved.request_id : undefined}
           onSelect={handleSavedSelect}
         />

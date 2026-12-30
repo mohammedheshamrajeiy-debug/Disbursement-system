@@ -1,0 +1,32 @@
+import { Router } from 'express';
+import { REQUEST_SOURCE_ALL, REQUEST_SOURCE_DISBURSEMENT, REQUEST_SOURCE_CUSTOMER } from '../config.js';
+import { listBeneficiaries, buildBeneficiaryReport, buildRequestReport } from '../services/reportService.js';
+
+const VALID_SOURCES = [REQUEST_SOURCE_ALL, REQUEST_SOURCE_DISBURSEMENT, REQUEST_SOURCE_CUSTOMER];
+const toSource = (value) => (VALID_SOURCES.includes(value) ? value : REQUEST_SOURCE_ALL);
+
+function sendReport(req, res, report) {
+  if (!report) return res.status(404).json({ error: req.t('errors.requestNotFound') });
+  return res.json(report);
+}
+
+export function reportRoutes(dm) {
+  const router = Router();
+
+  router.get('/beneficiaries', (req, res) => {
+    res.json({ beneficiaries: listBeneficiaries(dm, toSource(req.query.source)) });
+  });
+
+  router.get('/beneficiary', (req, res) => {
+    const name = String(req.query.name || '');
+    const source = toSource(req.query.source);
+    const isSingleSource = source !== REQUEST_SOURCE_ALL;
+    sendReport(req, res, isSingleSource ? buildBeneficiaryReport(dm, name, source) : null);
+  });
+
+  router.get('/requests/:id', (req, res) => {
+    sendReport(req, res, buildRequestReport(dm, req.params.id));
+  });
+
+  return router;
+}

@@ -135,11 +135,10 @@
     "description": "Description",
     "customerRequest": "Customer Request",
     "agentRequest": "Agent Request",
-    "savedRequests": "Saved requests",
+    "savedRequests": "Report",
     "return": "Return",
     "defect": "Manufacturing defect",
     "returns": "Returns",
-    "savedRequestsWithType": "Saved requests - {{type}}",
     "contactsListTitle": "{{type}} list",
     "name": "Name",
     "phone": "Phone Number",
@@ -225,9 +224,6 @@
     "ofTotal_other": " of {{count}}",
     "openDevicesSheet": "Open devices sheet (Excel)",
     "noDevices": "No devices"
-  },
-  "detailSection": {
-    "title": "Saved requests"
   },
   "defectSection": {
     "addAtLeastOneDevice": "Add at least one device",
@@ -365,7 +361,7 @@
     "drawerSummary": "Request information",
     "drawerDelivery": "Shipping & handover details",
     "drawerActions": "Devices & actions",
-    "drawerSaved": "Saved requests",
+    "drawerSaved": "Report",
     "drawerReturn": "Return",
     "drawerDefect": "Manufacturing defect",
     "enterCartonNo": "Enter carton number",
@@ -395,9 +391,6 @@
     "panelTitle": "Requests awaiting devices",
     "shipImagesTitle": "Shipment / delivery images",
     "agent": "Device agent"
-  },
-  "devicesSection": {
-    "savedRequests": "Saved requests"
   },
   "addedDevicesSection": {
     "title": "Added devices"
@@ -508,7 +501,7 @@
   },
   "invoiceScreen": {
     "invoice": "Invoice",
-    "savedData": "Saved data",
+    "savedData": "Report",
     "return": "Return",
     "defect": "Manufacturing defect",
     "returns": "Returns",
@@ -553,7 +546,7 @@
   },
   "activationScreen": {
     "statusAndLog": "Status & Request Log",
-    "savedRequests": "Saved Requests",
+    "savedRequests": "Report",
     "returns": "Returns",
     "defect": "Manufacturing Defect",
     "enterSerialOrSelectRow": "Enter a device serial or select a row from the table",
@@ -580,7 +573,6 @@
     "requestNumberPlaceholder": "D000001 or C00001",
     "deviceNumberPlaceholder": "Scan or type the device number",
     "notesPlaceholder": "Activation notes",
-    "savedRequests": "Saved Requests",
     "returns": "Returns",
     "defect": "Manufacturing Defect",
     "statusAndLog": "Status & Request Log",
@@ -712,5 +704,28 @@
     "composeToCount": "New message to {{count}} chats",
     "attach": "Attach file",
     "attachment": "Attachment"
+  },
+  "report": {
+    "title": "Report",
+    "selectName": "Select name",
+    "selectRequest": "Select request",
+    "allRequests": "All requests",
+    "disbursement": "Agent",
+    "customer": "Customer",
+    "name": "Name",
+    "phone": "Phone",
+    "region": "Region",
+    "receiver": "Receiver",
+    "type": "Type",
+    "createdAt": "Created at",
+    "totalOrders": "Total orders",
+    "totalItems": "Total items",
+    "totalQuantity": "Total quantity",
+    "totalInvoices": "Total invoices",
+    "totalShipments": "Total shipments",
+    "totalReturned": "Returned devices",
+    "totalDefects": "Defective devices",
+    "items": "Items",
+    "emptyHint": "Select a name to see the report"
   }
 }

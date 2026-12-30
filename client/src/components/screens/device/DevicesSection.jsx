@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import DetailSection from "../../request/DetailSection.jsx";
+import ReportPanel from "../../request/ReportPanel.jsx";
 import SummarySection from "./SummarySection.jsx";
 import CartonImportSection from "./CartonImportSection.jsx";
 import CustomerImportSection from "./CustomerImportSection.jsx";
@@ -85,11 +85,9 @@ export default function DevicesSection({
 
   if (activeSection === "saved") {
     return (
-      <DetailSection
+      <ReportPanel
+        tab="devices"
         source="all"
-        title={t("devicesSection.savedRequests")}
-        sections={["header", "notes", "invoice", "shipment", "hand", "devices"]}
-        hideFinancial
         highlight={selectedRequest?.req_id}
         onSelect={onSavedRequestSelect}
       />

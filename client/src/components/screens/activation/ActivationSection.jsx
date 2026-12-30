@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, Table, Modal } from "../../ui.jsx";
-import DetailSection from "../../request/DetailSection.jsx";
+import ReportPanel from "../../request/ReportPanel.jsx";
 import ReturnsPanel from "../../request/ReturnsPanel.jsx";
 import DefectsPanel from "../../request/DefectsPanel.jsx";
 import { exportCsv } from "../../../utils.js";
@@ -44,11 +44,8 @@ export default function ActivationSection({
 
   if (activeSection === "saved") {
     return (
-      <DetailSection
+      <ReportPanel
         source="all"
-        title={t("activationSection.savedRequests")}
-        sections={["header", "notes", "invoice", "shipment", "hand", "devices"]}
-        hideFinancial
         highlight={selectedRequest?.req_id}
         onSelect={onSavedRequestSelect}
       />

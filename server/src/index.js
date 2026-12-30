@@ -16,6 +16,7 @@ import { logRoutes } from './routes/log.js';
 import { returnRoutes } from './routes/returns.js';
 import { defectRoutes } from './routes/defects.js';
 import { messageRoutes } from './routes/messages.js';
+import { reportRoutes } from './routes/reports.js';
 import { initRealtime } from './realtime.js';
 import { middleware as i18nMiddleware } from './i18n.js';
 
@@ -60,6 +61,7 @@ app.use('/api/log', authRequired, logRoutes(dm));
 app.use('/api/returns', authRequired, returnRoutes(dm));
 app.use('/api/defects', authRequired, defectRoutes(dm));
 app.use('/api/messages', authRequired, messageRoutes());
+app.use('/api/reports', authRequired, reportRoutes(dm));
 
 if (process.env.NODE_ENV === 'production') {
   const dist = path.join(SERVER_DIR, '..', 'client', 'dist');

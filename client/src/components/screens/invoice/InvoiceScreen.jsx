@@ -6,7 +6,7 @@ import ImagesModal from "../../request/ImagesModal.jsx";
 import { useNav } from "../../../App.jsx";
 import { useTranslation } from "react-i18next";
 import InvoiceFormSection from "./InvoiceFormSection.jsx";
-import DetailSection from "../../request/DetailSection.jsx";
+import ReportPanel from "../../request/ReportPanel.jsx";
 import ReturnsPanel from "../../request/ReturnsPanel.jsx";
 import DefectsPanel from "../../request/DefectsPanel.jsx";
 import useChatDrawer from "../../chat/useChatDrawer.jsx";
@@ -157,18 +157,9 @@ export default function InvoiceScreen() {
     }
     if (activeSection === "saved") {
       return (
-        <DetailSection
+        <ReportPanel
+          tab="invoice"
           source="all"
-          title={t("invoiceScreen.savedData")}
-          sections={[
-            "header",
-            "notes",
-            "invoice",
-            "shipment",
-            "hand",
-            "devices",
-          ]}
-          hideFinancial
           highlight={selectedRequest?.req_id}
           onSelect={handleSavedRequestSelect}
         />

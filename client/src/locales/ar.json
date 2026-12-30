@@ -159,11 +159,10 @@
     "description": "الوصف",
     "customerRequest": "طلب العميل",
     "agentRequest": "طلب الوكيل",
-    "savedRequests": "الطلبات المحفوظة",
+    "savedRequests": "التقرير",
     "return": "المرتجع",
     "defect": "العيب المصنعي",
     "returns": "المرتجعات",
-    "savedRequestsWithType": "الطلبات المحفوظة - {{type}}",
     "contactsListTitle": "قائمة ال{{type}}ات",
     "name": "الاسم",
     "phone": " رقم الهاتف",
@@ -273,9 +272,6 @@
     "ofTotal_many": " من {{count}}",
     "openDevicesSheet": "فتح شيت الأجهزة (Excel)",
     "noDevices": "لا توجد أجهزة"
-  },
-  "detailSection": {
-    "title": "الطلبات المحفوظة"
   },
   "defectSection": {
     "addAtLeastOneDevice": "أضف جهازاً واحداً على الأقل",
@@ -457,7 +453,7 @@
     "drawerSummary": "معلومات الطلب",
     "drawerDelivery": "تفاصيل الشحن والاستلام",
     "drawerActions": "الأجهزة والإجراءات",
-    "drawerSaved": "الطلبات المحفوظة",
+    "drawerSaved": "التقرير",
     "drawerReturn": "المرتجع",
     "drawerDefect": "العيب المصنعي",
     "enterCartonNo": "أدخل رقم الكرتونة",
@@ -499,9 +495,6 @@
     "panelTitle": "طلبات بانتظار الأجهزة",
     "shipImagesTitle": "صور الشحن / التسليم",
     "agent": "وكيل الأجهزة"
-  },
-  "devicesSection": {
-    "savedRequests": "الطلبات المحفوظة"
   },
   "addedDevicesSection": {
     "title": "الأجهزة المضافة"
@@ -616,7 +609,7 @@
   },
   "invoiceScreen": {
     "invoice": "الفاتورة",
-    "savedData": "البيانات المحفوظة",
+    "savedData": "التقرير",
     "return": "المرتجع",
     "defect": "العيب المصنعي",
     "returns": "المرتجعات",
@@ -661,7 +654,7 @@
   },
   "activationScreen": {
     "statusAndLog": "حالة وسجل الطلب",
-    "savedRequests": "الطلبات المحفوظة",
+    "savedRequests": "التقرير",
     "returns": "المرتجع",
     "defect": "العيب المصنعي",
     "enterSerialOrSelectRow": "أدخل رقم الجهاز أو حدد صفاً من الجدول",
@@ -692,7 +685,6 @@
     "requestNumberPlaceholder": "D000001 أو C00001",
     "deviceNumberPlaceholder": "امسح أو اكتب رقم الجهاز",
     "notesPlaceholder": "ملاحظات التحميل",
-    "savedRequests": "الطلبات المحفوظة",
     "returns": "المرتجعات",
     "defect": "العيب المصنعي",
     "statusAndLog": "حالة وسجل الطلب",
@@ -859,5 +851,28 @@
     "noDevices": "لا توجد أجهزة",
     "selectReturnForDetails": "اختر مرتجعاً لعرض تفاصيله",
     "notesImage": "صورة الملاحظات"
+  },
+  "report": {
+    "title": "التقرير",
+    "selectName": "اختر الاسم",
+    "selectRequest": "اختر الطلب",
+    "allRequests": "كل الطلبات",
+    "disbursement": "وكيل",
+    "customer": "عميل",
+    "name": "الاسم",
+    "phone": "الهاتف",
+    "region": "المنطقة",
+    "receiver": "المستلم",
+    "type": "النوع",
+    "createdAt": "تاريخ الإنشاء",
+    "totalOrders": "إجمالي الطلبات",
+    "totalItems": "إجمالي الأصناف",
+    "totalQuantity": "إجمالي الكمية",
+    "totalInvoices": "إجمالي الفواتير",
+    "totalShipments": "إجمالي الشحنات",
+    "totalReturned": "الأجهزة المرتجعة",
+    "totalDefects": "أجهزة العيب المصنعي",
+    "items": "الأصناف",
+    "emptyHint": "اختر اسماً لعرض التقرير"
   }
 }

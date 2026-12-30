@@ -13,10 +13,11 @@ const SECTIONS = {
   devices: "requestDetails.devices",
 };
 
-export default function RequestDetails({ request, sections, hideFinancial = false }) {
+export default function RequestDetails({ request, sections, hideFinancial = false, hiddenFields = [] }) {
   const { t } = useTranslation();
   const [view, setView] = useState(null);
   const show = sections || Object.keys(SECTIONS);
+  const isVisible = (fieldName) => !hiddenFields.includes(fieldName);
 
   if (!request) {
     return <div className="empty-hint">{t("requestDetails.noRequestSelected")}</div>;
@@ -200,9 +201,11 @@ export default function RequestDetails({ request, sections, hideFinancial = fals
         <div className="details-section">
           <h4>{t("requestDetails.invoice")}</h4>
           <div className="details-grid">
-            <div className="kv">
-              <b>{t("requestDetails.invoiceNumber")}:</b> {d.invoice_number || "—"}
-            </div>
+            {isVisible("invoiceNumber") && (
+              <div className="kv">
+                <b>{t("requestDetails.invoiceNumber")}:</b> {d.invoice_number || "—"}
+              </div>
+            )}
             <div className="kv">
               <b>{t("requestDetails.invoiceDate")}:</b> {d.invoice_date || "—"}
             </div>
@@ -210,10 +213,12 @@ export default function RequestDetails({ request, sections, hideFinancial = fals
               <b>{t("requestDetails.saleOrder")}:</b> {d.sale_order || "—"}
             </div>
           </div>
-          <div className="img-thumbs">
-            {imageBtn(d.invoice_images || d.invoice_image, t("requestDetails.saleOrder"))}
-            {imageBtn(d.accountant_invoice_image, t("requestDetails.accountingInvoice"))}
-          </div>
+          {isVisible("invoiceImage") && (
+            <div className="img-thumbs">
+              {imageBtn(d.invoice_images || d.invoice_image, t("requestDetails.saleOrder"))}
+              {imageBtn(d.accountant_invoice_image, t("requestDetails.accountingInvoice"))}
+            </div>
+          )}
         </div>
       )}
 
@@ -221,9 +226,11 @@ export default function RequestDetails({ request, sections, hideFinancial = fals
         <div className="details-section">
           <h4>{t("requestDetails.shipment")}</h4>
           <div className="details-grid">
-            <div className="kv">
-              <b>{t("requestDetails.waybillNumber")}:</b> {d.shipment_id || "—"}
-            </div>
+            {isVisible("waybill") && (
+              <div className="kv">
+                <b>{t("requestDetails.waybillNumber")}:</b> {d.shipment_id || "—"}
+              </div>
+            )}
             <div className="kv">
               <b>{t("requestDetails.carrier")}:</b> {d.shipment_carrier || "—"}
             </div>
