@@ -48,8 +48,8 @@ export function authRoutes(dm) {
     res.json({ user: { username: req.session.username, ...user } });
   });
 
-  router.post('/logout', (req, res) => {
-    if (req.token) deleteSession(req.token);
+  router.post('/logout', authRequired, (req, res) => {
+    deleteSession(req.token);
     res.json({ ok: true });
   });
 
