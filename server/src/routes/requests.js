@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import * as XLSX from 'xlsx';
 import {
   REQUEST_SOURCE_ALL,
   REQUEST_SOURCE_DISBURSEMENT,
@@ -8,14 +7,12 @@ import {
 import {
   RequestService,
   getRequestDisplayData,
-  collectDevicesData,
-  getInvoiceNumber,
   parseReqId,
 } from '../services/requestService.js';
 import { DeviceService } from '../services/deviceService.js';
+import { sendDevicesSheet } from '../services/devicesSheet.js';
 import { ActivationService } from '../services/activationService.js';
 import { attachInvoice, attachShipment, attachHandDelivery } from '../workflow.js';
-import { exportData } from '../excel.js';
 
 function normalizeSources() {
   const valid = [REQUEST_SOURCE_ALL, REQUEST_SOURCE_DISBURSEMENT, REQUEST_SOURCE_CUSTOMER];
@@ -109,43 +106,7 @@ export function requestRoutes(dm) {
   router.get('/:id/devices.xlsx', (req, res) => {
     const found = dm.findRequest(req.params.id);
     if (!found) return res.status(404).json({ error: req.t('errors.requestNotFound') });
-    const r = found[1];
-    const activationMap = r.activation_data || {};
-    const devices = collectDevicesData(r).filter((d) => !d.returned);
-    const beneficiaryName = r.name || '';
-    const invoiceNumber = getInvoiceNumber(r) || '';
-    const rows = [
-      [
-        'id',
-        'الكرتونة',
-        'رقم التسلسل',
-        'الشريحة',
-        'الكارت',
-        'الأسم',
-        'رقم الفاتورة',
-        'المدة',
-        'SKU',
-        'الموديل',
-        'التحميل',
-      ],
-      ...devices.map((d) => [
-        d.ID || d.id || '',
-        d.CartonSerialNo || '',
-        d.DecoderSerialNo || d.id || d.ID || '',
-        d.ChipSerialNo || '',
-        d.CardSerialNo || '',
-        beneficiaryName,
-        invoiceNumber,
-        d.duration || '',
-        d.sku || '',
-        d.Model_name || '',
-        activationMap[String(d.DecoderSerialNo || d.id || d.ID || '')] ? 'محمل' : 'غير محمل',
-      ]),
-    ];
-    const buffer = exportData(rows, 'الأجهزة');
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`devices_${req.params.id}.xlsx`)}`);
-    res.send(buffer);
+    sendDevicesSheet(res, `devices_${req.params.id}.xlsx`, [[req.params.id, found[1]]]);
   });
 
   router.post('/:id/invoice', (req, res) => {

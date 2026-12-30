@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { downloadUrl } from "../../api.js";
 import { Table, fmtTime } from "../ui.jsx";
 
 const PROFILE_KEYS = ["name", "phone", "region", "receiver", "type", "createdAt"];
@@ -18,6 +19,14 @@ function ValueGrid({ entries }) {
 
 export function ReportTotals({ summary }) {
   return <ValueGrid entries={Object.entries(summary)} />;
+}
+
+function DevicesSheetLink({ owner }) {
+  const { t } = useTranslation();
+  const path = `/reports/beneficiary/devices.xlsx?${new URLSearchParams(owner)}`;
+  return (
+    <a className="btn" href={downloadUrl(path)}>{t("requestDetails.openDevicesSheet")}</a>
+  );
 }
 
 export function NameReport({ report, showItems }) {
@@ -40,6 +49,7 @@ export function NameReport({ report, showItems }) {
           <Table columns={columns} rows={report.items} rowKey={(row) => row.type} />
         </div>
       ) : null}
+      {report.hasDevices ? <DevicesSheetLink owner={report.owner} /> : null}
     </>
   );
 }

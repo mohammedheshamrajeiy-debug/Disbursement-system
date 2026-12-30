@@ -1,6 +1,7 @@
 import { REQUEST_SOURCE_DISBURSEMENT, REQUEST_SOURCE_CUSTOMER, REQUEST_SOURCE_ALL } from '../config.js';
 import { normalizeName } from '../dataManager.js';
 import { getInvoiceNumber, collectInvoiceImages } from './requestService.js';
+import { heldDevices } from './devicesSheet.js';
 
 // The report reads data only through this file, so a database move changes only this file.
 
@@ -75,11 +76,16 @@ function buildProfile(dm, requests, name, source) {
   };
 }
 
-export function buildBeneficiaryReport(dm, name, source) {
-  const entries = dm
+// Oldest first.
+export function findRequestsByName(dm, name, source) {
+  return dm
     .iterRequests(source)
     .filter(([, request]) => isSameName(request.name, name))
     .sort(([, first], [, second]) => String(first.created_at).localeCompare(String(second.created_at)));
+}
+
+export function buildBeneficiaryReport(dm, name, source) {
+  const entries = findRequestsByName(dm, name, source);
   if (!entries.length) return null;
   const requests = entries.map(([, request]) => request);
   const returnRecordIds = recordDeviceIds(dm.listReturnRequests(), name, source);
@@ -91,6 +97,8 @@ export function buildBeneficiaryReport(dm, name, source) {
     summary: { totalOrders: requests.length, ...summarize(requests, returnIds, defectIds) },
     items: groupItemsByType(requests),
     requestIds: entries.map(([requestId]) => requestId).reverse(),
+    owner: { name, source },
+    hasDevices: requests.some((request) => heldDevices(request).length),
   };
 }
 
